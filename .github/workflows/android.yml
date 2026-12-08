@@ -1,0 +1,75 @@
+# Chạy unit test, build APK ký bằng khoá cố định rồi đính vào bản phát hành trên GitHub để tải về điện thoại.
+# Không cần cài Android Studio trên máy.
+name: Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      # Test sai thì dừng, không phát hành
+      - name: Unit test
+        run: gradle --no-daemon testReleaseUnitTest
+
+      # Khoá ký cố định: OAuth client Android của Google đăng ký theo SHA-1 của khoá, nên khoá không được đổi.
+      # Lần build đầu tự tạo khoá rồi lưu vào repo (release-key.p12, repo private); mật khẩu chỉ nằm ở Secret.
+      - name: Khoá ký cố định
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_PASS" ]; then
+            echo "::error::Chưa đặt Secret ANDROID_KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+          KS=release-key.p12
+          if [ ! -f "$KS" ]; then
+            keytool -genkeypair -keystore "$KS" -storetype PKCS12 -storepass "$KS_PASS" -keypass "$KS_PASS" \
+              -alias app -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=GmailAssistant"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$KS"
+            git commit -m "chore: khoá ký APK cố định (CI tạo tự động một lần) [skip ci]"
+            git push
+          fi
+          echo "ANDROID_KEYSTORE_FILE=$GITHUB_WORKSPACE/$KS" >> "$GITHUB_ENV"
+          # SHA-1 dùng để tạo OAuth client loại Android trong Google Cloud
+          SHA1=$(keytool -list -v -keystore "$KS" -storetype PKCS12 -storepass "$KS_PASS" -alias app | grep -m1 "SHA1:" | sed 's/.*SHA1: *//')
+          echo "SHA-1 của khoá ký: $SHA1"
+          echo "SIGNING_SHA1=$SHA1" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: app
+        run: |
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/gmailassistant.apk"
+
+      - name: Phát hành
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="poc-v${{ github.run_number }}"
+          gh release create "$tag" "$RUNNER_TEMP/gmailassistant.apk" \
+            --title "Gmail Assistant PoC 0.1.${{ github.run_number }}" \
+            --notes "Tải gmailassistant.apk về điện thoại rồi mở để cài. SHA-1 khoá ký (đăng ký OAuth client Android, package app.gmailassistant): $SIGNING_SHA1" \
+            --target "${{ github.sha }}" --latest
