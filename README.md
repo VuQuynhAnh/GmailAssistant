@@ -4,6 +4,26 @@ App Android cá nhân tự kiểm Gmail định kỳ và phát thông báo, cho 
 (OPPO Find X8, ColorOS 15 bản Trung Quốc). Bản này là **PoC đo khả năng chạy nền**: chu kỳ kiểm thực tế,
 số lần hệ thống dừng app, pin và dữ liệu. Không máy chủ, chỉ quyền đọc Gmail (`gmail.readonly`), chỉ lấy metadata.
 
+<!-- BUILD:START -->
+## Bản mới nhất
+
+*(CI tự cập nhật mục này sau mỗi lần build, đừng sửa tay.)*
+
+- Chưa có bản build nào ghi vào đây. Tải bản đã có ở [Releases](../../releases).
+<!-- BUILD:END -->
+
+## Tự động build và phát hành (CI/CD)
+
+Mỗi lần push code lên nhánh `main`, GitHub Actions (`.github/workflows/android.yml`) tự chạy:
+
+1. Unit test. Sai thì dừng, không phát hành.
+2. Build APK, ký bằng khoá cố định `release-key.p12` (lần đầu CI tự tạo và commit vào repo).
+3. Tạo bản phát hành `poc-v<số build>` trên GitHub, đính `gmailassistant.apk`, ghi chú kèm SHA-1 và danh sách thay đổi.
+4. Cập nhật mục **Bản mới nhất** ở trên (commit tự động có `[skip ci]` nên không build lặp).
+
+Chỉ sửa file `.md` thì không build lại. Muốn build tay: tab **Actions** → workflow **Android** → **Run workflow**.
+Điện thoại đã cài app thì tải APK mới và cài đè lên, dữ liệu giữ nguyên.
+
 ## Hướng dẫn cài đặt từng bước
 
 **(PC)** làm trên trình duyệt máy tính, **(ĐT)** làm trên điện thoại.
@@ -19,8 +39,7 @@ số lần hệ thống dừng app, pin và dữ liệu. Không máy chủ, ch�
 
 ### Bước 2 – Build APK (PC)
 
-1. Tab **Actions** → chọn workflow **Android** bên trái → **Run workflow → Run workflow**.
-   Sau này mỗi lần push lên `main` cũng tự build.
+1. Push code lên `main` là tự build. Lần đầu (hoặc muốn build lại) thì vào tab **Actions** → chọn workflow **Android** bên trái → **Run workflow → Run workflow**.
 2. Chờ khoảng 5–10 phút:
    - ✅ xanh: sang bước 3.
    - ❌ đỏ: bấm vào lần chạy → bấm bước bị đỏ → chép các dòng lỗi để sửa.
@@ -29,8 +48,8 @@ Lần build đầu CI tự tạo khoá ký `release-key.p12` và commit vào rep
 
 ### Bước 3 – Lấy SHA-1 và cấu hình Google Cloud (PC, một lần)
 
-**Lấy SHA-1:** vào **Releases** của repo (cột bên phải) → bản `poc-v…`. Phần ghi chú có dòng
-`SHA-1 khoá ký: AB:CD:…`; chép chuỗi đó. SHA-1 cũng in trong log bước "Khoá ký cố định" của CI.
+**Lấy SHA-1:** xem mục **Bản mới nhất** ở đầu README, hoặc ghi chú của bản phát hành trong **Releases**
+(dòng `SHA-1 khoá ký: AB:CD:…`). SHA-1 cũng in trong log bước "Khoá ký cố định" của CI. Khoá không đổi nên SHA-1 không đổi giữa các bản.
 
 **Cấu hình Google Cloud:**
 
@@ -53,8 +72,9 @@ Mục Data Access không cần thêm scope: app tự xin quyền đọc thư lú
 
 ### Bước 4 – Cài APK lên điện thoại (ĐT)
 
-1. Tải `gmailassistant.apk`. Repo private nên chọn một trong hai cách:
-   - mở GitHub bằng trình duyệt trên điện thoại (đã đăng nhập) → Releases → bấm file APK; hoặc
+1. Tải `gmailassistant.apk`. Repo private nên phải đăng nhập GitHub; chọn một trong hai cách:
+   - mở GitHub bằng trình duyệt trên điện thoại (đã đăng nhập) → bấm link **Tải APK** trong mục **Bản mới nhất**
+     (hoặc Releases → bản mới nhất → Assets → `gmailassistant.apk`); hoặc
    - tải về PC rồi chuyển sang điện thoại (cáp, gửi Zalo cho chính mình…).
 2. Mở file APK để cài. ColorOS có thể chặn:
    - Hiện cảnh báo nguồn không xác định: cho phép app bạn dùng để mở file.
@@ -100,6 +120,8 @@ GitHub Actions (`.github/workflows/android.yml`): Java 17, Gradle 8.11.1.
 |---|---|
 | Unit test | `gradle --no-daemon testReleaseUnitTest` |
 | Build APK | `gradle --no-daemon assembleRelease` (cần khoá ký và Secret `ANDROID_KEYSTORE_PASSWORD`) |
+
+Khi sửa workflow hoặc README: giữ hai dòng chú thích ẩn BUILD:START / BUILD:END bao quanh mục Bản mới nhất, CI dựa vào đó để ghi bản mới nhất.
 
 ## Mã nguồn chính (`app/src/main/java/app/gmailassistant/`)
 
