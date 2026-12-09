@@ -10,6 +10,7 @@ chạy nền và gỡ widget của nó; cài đặt và dữ liệu vẫn giữ.
 |---|---|
 | **Gmail Assistant** | Tự kiểm Gmail và Google Chat theo khung giờ rồi phát thông báo, vì thông báo Gmail trên máy đích không đáng tin. Đang là **PoC đo khả năng chạy nền**. Chỉ quyền đọc, chỉ lấy metadata |
 | **Lịch âm** | Lịch âm Việt Nam, đổi ngày âm ↔ dương, widget lịch tháng 4x4 và **ô ngày 1x1** (thứ, ngày dương, ngày âm hôm nay). Chạy hoàn toàn trên máy |
+| **Khoanh tìm** | Thay Circle to Search của Google (máy đích không có): giữ **vùng kích hoạt** ở mép màn hình vài giây hoặc bấm ô Cài đặt nhanh → chụp màn hình → khoanh thứ cần tìm → gửi sang **Google Lens** hoặc **Gemini** |
 
 Chuyển từ app cũ (Gmail Assistant `app.gmailassistant`, Lịch âm `app.mylunarcalendar`): PEX là app mới, cài song song
 được. Gmail phải tạo thêm OAuth client cho package mới (Bước 3) và đăng nhập lại; chỉ bật theo dõi ở **một** app để
@@ -155,7 +156,11 @@ Thiết lập một lần trên PC để CI đẩy được APK sang repo công 
 3. Repo `PersonalExtension` (private) → **Settings → Secrets and variables → Actions → New repository secret**: tên `RELEASES_TOKEN`, giá trị là token vừa tạo.
 4. Tab **Actions** → workflow **Android** → **Run workflow** để có bản công khai đầu tiên.
 
-Chưa đặt Secret thì CI vẫn build và phát hành ở repo private, chỉ bỏ qua bước công khai (có cảnh báo). Ghi chú bản phát hành công khai gồm cách cài, SHA-1 khoá ký (không bí mật) và tiêu đề các commit.
+Chưa đặt Secret thì CI vẫn build và phát hành ở repo private, chỉ bỏ qua bước công khai (có cảnh báo).
+Đã đặt mà mục Bản mới nhất vẫn ghi "chưa đặt Secret RELEASES_TOKEN" nghĩa là CI không đọc được secret: secret phải nằm ở
+**Repository secrets** của repo `PersonalExtension` (không phải Environment secrets, Dependabot hay Codespaces, không phải
+repo `PersonalExtension-releases`), tên đúng `RELEASES_TOKEN`; sửa xong chạy lại bước 4. Token sai quyền hay hết hạn thì
+bước "Phát hành công khai" của CI báo đỏ. App chỉ thấy bản mới khi repo công khai đã có bản đó. Ghi chú bản phát hành công khai gồm cách cài, SHA-1 khoá ký (không bí mật) và tiêu đề các commit.
 
 ### Bước 6 – Chạy đo
 
@@ -180,6 +185,23 @@ Nhật ký không ghi địa chỉ email, người gửi, tiêu đề hay token;
 
 Thêm widget: tab Cài đặt của Lịch âm → "Thêm lịch tháng 4x4" / "Thêm ô ngày 1x1", hoặc giữ ngón tay ở chỗ trống trên
 màn hình chính → Tiện ích → Personal Extension → **Lịch âm** (lịch tháng) hoặc **Lịch âm hôm nay** (ô ngày).
+
+## Khoanh tìm
+
+Cách dùng: giữ ngón tay trên vùng kích hoạt khoảng 4 giây (máy rung nhẹ) hoặc bấm ô **Khoanh tìm** trong Cài đặt nhanh →
+bấm **Bắt đầu** trên hộp thoại chụp của Android (Android 14 trở lên hỏi mỗi lần) → ảnh màn hình hiện lên, khoanh quanh
+thứ cần tìm → chọn **Google Lens**, **Gemini**, **Chia sẻ…** hoặc **Khoanh lại**. Không khoanh mà bấm thì gửi cả màn hình.
+
+- **Cài lần đầu:** mở tiện ích Khoanh tìm → bật **Vùng kích hoạt** → cho phép "Hiển thị trên ứng dụng khác" và thông báo
+  (Android bắt buộc thông báo thường trực "Khoanh tìm đang sẵn sàng" để giữ vùng).
+- **Vị trí và cách giữ:** mép Trái/Phải, vị trí dọc (tâm vùng, % chiều cao), cao 60–300dp, rộng 12–48dp, độ hiện 0–60%,
+  giữ 2–6 giây. Mặc định mép phải, 35%, 20×120dp, mờ 15%, 4 giây. Chạm vào vùng không tới app bên dưới, nên để vùng hẹp.
+- **Ô Cài đặt nhanh:** nút "Thêm ô Khoanh tìm vào Cài đặt nhanh", hoặc kéo bảng Cài đặt nhanh xuống → sửa → kéo ô vào.
+- **Riêng tư:** chụp một khung hình rồi dừng chụp ngay; ảnh chỉ nằm trong bộ nhớ tạm của app, chỉ gửi tới app bạn chọn.
+  App ngân hàng, video có bản quyền chặn chụp (ảnh đen) thì app báo lỗi.
+- **ColorOS:** vùng tự biến mất → cho Personal Extension chạy nền và tự khởi động. Giữ đủ thời gian mà không hiện hộp
+  thoại chụp → bật "Hiện cửa sổ bật lên khi chạy nền" (nút "Mở cài đặt app"). Vùng ở mép làm khó vuốt Quay lại → dời
+  vùng lên cao hoặc thu hẹp.
 
 ## Giờ thông báo (Gmail Assistant)
 
@@ -215,6 +237,7 @@ Mỗi tiện ích là một module, chỉ phụ thuộc `core`; không tiện í
 | `:core:ui` | `core/ui/` | Theme Material You và khung giao diện Compose dùng chung |
 | `:plugins:gmail` | `plugins/gmail/` | Tiện ích Gmail Assistant (bảng dưới) |
 | `:plugins:lunarcalendar` | `plugins/lunarcalendar/` | Tiện ích Lịch âm: `LunarCalendar.kt` (thuật toán Hồ Ngọc Đức, múi giờ +7, can chi, tiết khí), `Holidays.kt`, `MonthGrid.kt` + `DayText.kt`, `MainActivity.kt` (View dựng trong code), `MonthWidgetProvider.kt` (lịch tháng, báo thức nửa đêm), `DayWidgetProvider.kt` (ô ngày 1x1), `AppTheme.kt` (sáng/tối) |
+| `:plugins:circlesearch` | `plugins/circlesearch/` | Tiện ích Khoanh tìm: `TriggerZoneService.kt` (vùng kích hoạt nổi), `ZoneGeometry.kt` (vị trí vùng), `ConsentActivity.kt` + `CaptureService.kt` (xin quyền, chụp một khung hình), `SelectActivity.kt` + `CropMath.kt` (khoanh, khung bao), `ShareTargets.kt` (gửi Lens/Gemini qua FileProvider), `CaptureTileService.kt` (ô Cài đặt nhanh), `MainActivity.kt` (màn cài đặt Compose) |
 
 Thêm tiện ích: tạo module `plugins/<tên>/` (tài nguyên đặt tiền tố riêng), thêm vào `settings.gradle.kts`, cài đặt
 `Plugin`, thêm một dòng vào `PluginRegistry`.
