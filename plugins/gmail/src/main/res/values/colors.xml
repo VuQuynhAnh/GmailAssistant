@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tiện ích màn hình chính, bản sáng (bản tối ở values-night) -->
+    <color name="gmail_widget_bg">#F2FFFFFF</color>
+    <color name="gmail_widget_text">#202124</color>
+    <color name="gmail_widget_subtext">#5F6368</color>
+    <color name="gmail_widget_warn">#C5221F</color>
+    <color name="gmail_widget_button">#E8F0FE</color>
+    <color name="gmail_widget_accent">#1A73E8</color>
+    <!-- Nền tròn sau biểu tượng trắng: luôn đủ đậm để biểu tượng nổi rõ -->
+    <color name="gmail_widget_icon_circle">#1A73E8</color>
+</resources>

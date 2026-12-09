@@ -1,8 +1,19 @@
-# Gmail Assistant (PoC)
+# Personal Extension (PEX)
 
-App Android cá nhân tự kiểm Gmail định kỳ và phát thông báo, cho máy có thông báo Gmail không đáng tin
-(OPPO Find X8, ColorOS 15 bản Trung Quốc). Bản này là **PoC đo khả năng chạy nền**: chu kỳ kiểm thực tế,
-số lần hệ thống dừng app, pin và dữ liệu. Không máy chủ, chỉ quyền đọc Gmail (`gmail.readonly`), chỉ lấy metadata.
+*A Personal Android Extension Platform.* App Android cá nhân gom các tiện ích vào **một APK** (package
+`com.personalextension.app`), cho máy đích OPPO Find X8, ColorOS 15 bản Trung Quốc. Không máy chủ, không root, không phí.
+
+Mở app là màn **Tiện ích**: mỗi tiện ích một thẻ, bấm để mở, công tắc để bật/tắt. Tắt tiện ích thì nó ngừng mọi việc
+chạy nền và gỡ icon, widget của nó; cài đặt và dữ liệu vẫn giữ. Màn **Cài đặt** có phiên bản và nút cập nhật cả app.
+
+| Tiện ích | Việc |
+|---|---|
+| **Gmail Assistant** | Tự kiểm Gmail và Google Chat theo khung giờ rồi phát thông báo, vì thông báo Gmail trên máy đích không đáng tin. Đang là **PoC đo khả năng chạy nền**. Chỉ quyền đọc, chỉ lấy metadata |
+| **Lịch âm** | Lịch âm Việt Nam, đổi ngày âm ↔ dương, widget lịch tháng; có **icon "Lịch âm" riêng** trên màn hình chính, hiện ngày dương hôm nay. Chạy hoàn toàn trên máy |
+
+Chuyển từ app cũ (Gmail Assistant `app.gmailassistant`, Lịch âm `app.mylunarcalendar`): PEX là app mới, cài song song
+được. Gmail phải tạo thêm OAuth client cho package mới (Bước 3) và đăng nhập lại; chỉ bật theo dõi ở **một** app để
+không báo trùng. Khi PEX chạy ổn thì gỡ hai app cũ.
 
 <!-- BUILD:START -->
 ## Bản mới nhất
@@ -21,7 +32,7 @@ Mỗi lần push code lên nhánh `main`, GitHub Actions (`.github/workflows/and
 
 1. Unit test. Sai thì dừng, không phát hành.
 2. Build APK, ký bằng khoá cố định `release-key.p12` (lần đầu CI tự tạo và commit vào repo).
-3. Tạo bản phát hành `poc-v<số build>` trên GitHub, đính `gmailassistant.apk`, ghi chú kèm SHA-1 và danh sách thay đổi.
+3. Tạo bản phát hành `pex-v<số build>` trên GitHub, đính `personalextension.apk`, ghi chú kèm SHA-1 và danh sách thay đổi.
 4. Cập nhật mục **Bản mới nhất** ở trên (commit tự động có `[skip ci]` nên không build lặp).
 
 Chỉ sửa file `.md` thì không build lại. Muốn build tay: tab **Actions** → workflow **Android** → **Run workflow**.
@@ -68,9 +79,10 @@ Lần build đầu CI tự tạo khoá ký `release-key.p12` và commit vào rep
    - (Tuỳ chọn) **Publish app** để thành **In production**, khi đó quyền không hết hạn.
      Đã gặp (2026-12-09): nút Publish bị khoá với câu "must complete your configuration on the Branding page", dù Branding đã đủ các ô bắt buộc. Nhiều khả năng Google cần thêm trang chủ và chính sách bảo mật công khai.
      Tạm thời để Testing: quyền hết hạn sau 7 ngày, app báo "Cần cấp lại quyền", bấm **Cấp lại** ở tab Tài khoản.
-5. Mục **Clients → Create client**:
+5. Mục **Clients → Create client** (đã có client cho Gmail Assistant cũ thì vẫn tạo thêm client này; SHA-1 giống
+   client cũ vì khoá ký không đổi):
    - Application type: **Android**
-   - Package name: `app.gmailassistant`
+   - Package name: `com.personalextension.app`
    - SHA-1: dán chuỗi vừa chép
    - **Create**
 
@@ -86,9 +98,9 @@ App chỉ đọc: danh sách phòng, tin, mình là thành viên nào, cài đ�
 
 ### Bước 4 – Cài APK lên điện thoại (ĐT)
 
-1. Tải `gmailassistant.apk`. Repo private nên phải đăng nhập GitHub; chọn một trong hai cách:
+1. Tải `personalextension.apk`. Repo private nên phải đăng nhập GitHub; chọn một trong hai cách:
    - mở GitHub bằng trình duyệt trên điện thoại (đã đăng nhập) → bấm link **Tải APK** trong mục **Bản mới nhất**
-     (hoặc Releases → bản mới nhất → Assets → `gmailassistant.apk`); hoặc
+     (hoặc Releases → bản mới nhất → Assets → `personalextension.apk`); hoặc
    - tải về PC rồi chuyển sang điện thoại (cáp, gửi Zalo cho chính mình…).
 2. Mở file APK để cài. ColorOS có thể chặn:
    - Hiện cảnh báo nguồn không xác định: cho phép app bạn dùng để mở file.
@@ -97,49 +109,49 @@ App chỉ đọc: danh sách phòng, tin, mình là thành viên nào, cài đ�
 
 ### Bước 5 – Thiết lập app (ĐT)
 
-Mở **Gmail Assistant**. Lần đầu app vào thẳng tab **Hướng dẫn**: làm lần lượt từng bước, bước xong tự có dấu ✓.
+Mở **Personal Extension** → thẻ **Gmail Assistant**. Lần đầu tiện ích vào thẳng tab **Hướng dẫn**: làm lần lượt từng bước, bước xong tự có dấu ✓.
 
-1. **Google Cloud:** bước 1 của tab Hướng dẫn có nút mở thẳng từng trang cần làm. Package `app.gmailassistant` và SHA-1 lấy ở Bước 3 (app không hiện các giá trị này).
+1. **Google Cloud:** bước 1 của tab Hướng dẫn có nút mở thẳng từng trang cần làm. Package `com.personalextension.app` và SHA-1 lấy ở Bước 3 (app không hiện các giá trị này).
 2. **Thêm tài khoản:** chọn tài khoản → Google báo "Google chưa xác minh ứng dụng này" → **Nâng cao → Đi tới Mail Notifier (không an toàn)** → cho phép quyền đọc thư. Đây là app bạn tự build nên an toàn.
    Lỗi thì app hiện mã và cách xử lý (bảng dưới).
 3. Cấp quyền: thông báo, báo thức chính xác, bỏ tối ưu pin (mỗi dòng có nút Cấp).
-4. **Mở cài đặt app** → trong ColorOS cho phép chạy nền và tự khởi động; khoá thẻ Gmail Assistant ở màn đa nhiệm.
+4. **Mở cài đặt app** → trong ColorOS cho phép chạy nền và tự khởi động; khoá thẻ Personal Extension ở màn đa nhiệm.
 5. Bật thông báo nổi / màn khoá của kênh **Thư mới** (ColorOS hay tắt sẵn) → **Gửi thử**.
 6. **Bật theo dõi**. Chỉnh giờ thông báo ở tab **Tài khoản** nếu cần. Tuỳ chọn: thêm tiện ích.
 
 | Mã lỗi khi thêm tài khoản | Nghĩa | Xử lý |
 |---|---|---|
-| 10 | Google không nhận ra app | Bước 3: OAuth client Android đúng package `app.gmailassistant` và đúng SHA-1; đã bật Gmail API |
+| 10 | Google không nhận ra app | Bước 3: OAuth client Android đúng package `com.personalextension.app` và đúng SHA-1; đã bật Gmail API |
 | Màn Google báo "access_denied" / đóng không kết quả | App đang ở Testing mà tài khoản chưa là test user | Audience → Test users → thêm địa chỉ đó |
 | 16 / 12501 | Đã huỷ ở màn Google | Thêm lại, bấm Cho phép |
 | 7 | Không có mạng | Kiểm kết nối |
 | HTTP 403 khi thêm | Gmail API chưa bật | Bật Gmail API trong project |
 | "Bị IT công ty chặn" (tài khoản công ty) | Quản trị viên Workspace chặn app đọc Gmail | Chỉ IT mở được. App báo một lần rồi ngừng tự kiểm tài khoản đó; bấm Kiểm ngay hoặc Cấp lại quyền để thử lại |
 
-### Màn hình app
+### Màn hình Gmail Assistant
 
 | Tab | Nội dung |
 |---|---|
-| Tổng quan | Bật/tắt theo dõi, đang trong hay ngoài giờ thông báo, việc cần xử lý, **lần kiểm gần nhất**, lần kế tiếp, Kiểm ngay, phiên bản + **Cập nhật** |
+| Tổng quan | Bật/tắt theo dõi, đang trong hay ngoài giờ thông báo, việc cần xử lý, **lần kiểm gần nhất**, lần kế tiếp, Kiểm ngay |
 | Tài khoản | Tài khoản (Gmail + Chat, Cấp lại quyền, Cấp quyền Chat, Xoá, Thêm), **giờ thông báo**, chu kỳ và chế độ A/B, quyền và thông báo thử, Xuất CSV nhật ký |
 | Hướng dẫn | Các bước thiết lập quan trọng kèm nút mở thẳng trang cần làm, tự đánh dấu bước đã xong |
 
 Giao diện theo Material You: Android 12+ lấy màu theo hình nền, cả trong app và tiện ích.
 
-**Tiện ích màn hình chính:** tab Hướng dẫn → **Thêm tiện ích**. Launcher không hỗ trợ thì thêm tay: giữ tay lên chỗ trống ở màn hình chính → Tiện ích → Gmail Assistant.
+**Tiện ích màn hình chính:** tab Hướng dẫn → **Thêm tiện ích**. Launcher không hỗ trợ thì thêm tay: giữ tay lên chỗ trống ở màn hình chính → Tiện ích → Personal Extension → Gmail Assistant.
 Tiện ích hiện trạng thái, giờ kiểm gần nhất, số thư đã báo, giờ kiểm kế tiếp; nút ↻ kiểm ngay. Nó chỉ cập nhật sau mỗi lần kiểm, không tự đánh thức máy.
 
 ### Cập nhật ngay trong app
 
-Trong app không phải nhập gì: tab **Tổng quan** → **Kiểm tra bản mới → Cập nhật ngay** (mở app cũng tự hỏi, tối đa 6 giờ một lần).
-App tải APK từ repo **công khai** `VuQuynhAnh/GmailAssistant-releases`, repo này chỉ chứa APK; mã nguồn và khoá ký vẫn ở repo private này.
+Một nút cho cả app (mọi tiện ích): Personal Extension → tab **Cài đặt** → **Kiểm tra bản mới → Cập nhật ngay** (mở app cũng tự hỏi, tối đa 6 giờ một lần).
+App tải APK từ repo **công khai** `VuQuynhAnh/PersonalExtension-releases`, repo này chỉ chứa APK; mã nguồn và khoá ký vẫn ở repo private này.
 Lần đầu Android bắt cho phép app "cài ứng dụng không rõ nguồn"; hệ thống có thể hỏi xác nhận khi cài. Dữ liệu giữ nguyên.
 
 Thiết lập một lần trên PC để CI đẩy được APK sang repo công khai:
 
-1. GitHub → **New repository** → tên `GmailAssistant-releases`, chọn **Public**, tích **Add a README file** (repo trống thì không tạo được bản phát hành).
-2. **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**: Repository access **Only select repositories** → `GmailAssistant-releases`; Permissions → **Contents: Read and write**. Đặt hạn tuỳ ý, hết hạn thì tạo token mới và dán lại ở bước 3.
-3. Repo `GmailAssistant` (private) → **Settings → Secrets and variables → Actions → New repository secret**: tên `RELEASES_TOKEN`, giá trị là token vừa tạo.
+1. GitHub → **New repository** → tên `PersonalExtension-releases` (hoặc đổi tên repo `GmailAssistant-releases` cũ), chọn **Public**, tích **Add a README file** (repo trống thì không tạo được bản phát hành).
+2. **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**: Repository access **Only select repositories** → `PersonalExtension-releases`; Permissions → **Contents: Read and write**. Đặt hạn tuỳ ý, hết hạn thì tạo token mới và dán lại ở bước 3.
+3. Repo `PersonalExtension` (private) → **Settings → Secrets and variables → Actions → New repository secret**: tên `RELEASES_TOKEN`, giá trị là token vừa tạo.
 4. Tab **Actions** → workflow **Android** → **Run workflow** để có bản công khai đầu tiên.
 
 Chưa đặt Secret thì CI vẫn build và phát hành ở repo private, chỉ bỏ qua bước công khai (có cảnh báo). Ghi chú bản phát hành công khai gồm cách cài, SHA-1 khoá ký (không bí mật) và tiêu đề các commit.
@@ -154,7 +166,20 @@ Chưa đặt Secret thì CI vẫn build và phát hành ở repo private, chỉ 
 App không có màn số đo, chỉ ghi file nhật ký và tự xoá bản ghi quá 7 ngày, nên không nặng máy.
 Nhật ký không ghi địa chỉ email, người gửi, tiêu đề hay token; tài khoản ghi theo số thứ tự (a1, a2).
 
-## Giờ thông báo
+## Lịch âm
+
+- **Lịch:** lịch tháng có ngày âm, ngày lễ/Tết; chạm một ngày xem ngày âm, can chi ngày/tháng/năm, tiết khí. Vuốt ngang
+  hoặc ‹ › để chuyển tháng; chạm tiêu đề để chọn tháng, năm. Lịch âm tính theo múi giờ +7.
+- **Tiện ích:** đổi ngày âm ↔ dương.
+- **Cài đặt:** giao diện Sáng / Tối / Theo hệ thống (áp cả cho widget), thêm widget.
+- **Widget** lịch tháng 4x4; chạm một ngày thì lịch mở đúng ngày đó.
+- **Icon "Lịch âm"** trên màn hình chính hiện ngày dương hôm nay và mở thẳng vào lịch như một app riêng. Một số launcher
+  xoá icon ngoài màn hình chính khi icon đổi ngày; icon vẫn có trong danh sách ứng dụng.
+
+Thêm widget: tab Cài đặt của Lịch âm → "Thêm widget ra màn hình chính", hoặc giữ ngón tay ở chỗ trống trên màn hình
+chính → Tiện ích → Personal Extension → Lịch âm.
+
+## Giờ thông báo (Gmail Assistant)
 
 - Một hay nhiều khung giờ, dùng chung cho mọi ngày (tab Tài khoản). Mặc định 06:30–22:00.
 - Trong khung: mục tiêu kiểm mỗi 1 hoặc 2 phút (chọn trong app).
@@ -168,7 +193,7 @@ GitHub Actions (`.github/workflows/android.yml`): Java 17, Gradle 8.11.1.
 
 | Việc | Lệnh (gốc repo) |
 |---|---|
-| Unit test | `gradle --no-daemon testReleaseUnitTest` |
+| Unit test (mọi module) | `gradle --no-daemon testReleaseUnitTest` |
 | Build APK | `gradle --no-daemon assembleRelease` (cần khoá ký và Secret `ANDROID_KEYSTORE_PASSWORD`) |
 
 Khi sửa workflow hoặc README: giữ hai dòng chú thích ẩn BUILD:START / BUILD:END bao quanh mục Bản mới nhất, CI dựa vào đó để ghi bản mới nhất.
@@ -177,10 +202,26 @@ Bẫy giao diện (Compose, Kotlin 2.x bật strong skipping):
 - Mỗi tab đọc `a.tick.intValue` rồi tính **mọi** giá trị lấy từ Prefs hay hệ thống thành biến cục bộ, **trước** các lambda nội dung (`SectionCard { … }`).
 - Lambda chỉ bắt `MainActivity` được ghi nhớ và bị bỏ qua khi vẽ lại, nên đọc Prefs bên trong nó sẽ hiện dữ liệu cũ.
 
-## Mã nguồn chính (`app/src/main/java/app/gmailassistant/`)
+## Mã nguồn chính
+
+Mỗi tiện ích là một module, chỉ phụ thuộc `core`; không tiện ích nào phụ thuộc tiện ích khác.
+
+| Module | Thư mục | Việc |
+|---|---|---|
+| `:app` | `app/` | App chủ: `PexApp.kt` (khởi động tiện ích đang bật), `PluginRegistry.kt` (danh sách tiện ích, bật/tắt), `MainActivity.kt` + `ui/PexScreen.kt` (tab Tiện ích, Cài đặt), `update/` (cập nhật trong app) |
+| `:core:api` | `core/api/` | Hợp đồng tiện ích `Plugin.kt`, trạng thái bật/tắt `PluginSwitch.kt` |
+| `:core:ui` | `core/ui/` | Theme Material You và khung giao diện Compose dùng chung |
+| `:plugins:gmail` | `plugins/gmail/` | Tiện ích Gmail Assistant (bảng dưới) |
+| `:plugins:lunarcalendar` | `plugins/lunarcalendar/` | Tiện ích Lịch âm: `LunarCalendar.kt` (thuật toán Hồ Ngọc Đức, múi giờ +7, can chi, tiết khí), `Holidays.kt`, `MonthGrid.kt` + `DayText.kt`, `MainActivity.kt` (View dựng trong code), `MonthWidgetProvider.kt`, `AppTheme.kt` (sáng/tối, icon theo ngày) |
+
+Thêm tiện ích: tạo module `plugins/<tên>/` (tài nguyên đặt tiền tố riêng), thêm vào `settings.gradle.kts`, cài đặt
+`Plugin`, thêm một dòng vào `PluginRegistry`.
+
+Tiện ích Gmail Assistant (`plugins/gmail/src/main/java/com/personalextension/gmail/`):
 
 | File | Việc |
 |---|---|
+| `GmailPlugin.kt` | Nối vào app chủ: khởi động, bật/tắt tiện ích |
 | `NotifySchedule.kt` | Giờ thông báo, lần kiểm kế tiếp |
 | `AlarmScheduler.kt`, `CheckReceiver.kt` | Chuỗi báo thức chính xác (chế độ A) |
 | `DayService.kt` | Dịch vụ nền trong giờ thông báo (chế độ B) |
@@ -193,5 +234,4 @@ Bẫy giao diện (Compose, Kotlin 2.x bật strong skipping):
 | `RunSummary.kt` | Tóm tắt lần kiểm gần nhất và lời hiển thị cho mã kết quả |
 | `StatusWidget.kt` | Tiện ích màn hình chính |
 | `AuthError.kt` | Giải thích lỗi thêm tài khoản |
-| `Updater.kt`, `UpdateVersion.kt`, `InstallReceiver.kt` | Cập nhật trong app từ repo phát hành công khai |
-| `MainActivity.kt`, `ui/` | Màn hình 3 tab (`ui/*Tab.kt`, theme Material You `ui/Theme.kt`); Activity giữ trạng thái và hành động |
+| `MainActivity.kt`, `ui/` | Màn hình 3 tab (`ui/*Tab.kt`); Activity giữ trạng thái và hành động |

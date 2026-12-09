@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gmail_app_name">Gmail Assistant</string>
+    <string name="gmail_widget_description">Trạng thái theo dõi thư và nút kiểm ngay</string>
+    <string name="gmail_widget_preview_title">Đang theo dõi</string>
+    <string name="gmail_widget_preview_detail">Kiểm 10:04 · báo 2 thư · tiếp 10:06</string>
+    <string name="gmail_widget_refresh">Kiểm ngay</string>
+</resources>

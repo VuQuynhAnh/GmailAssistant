@@ -1,0 +1,311 @@
+package com.personalextension.gmail
+
+import android.content.Context
+import android.net.TrafficStats
+import android.os.Process
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import java.time.LocalDateTime
+import java.util.concurrent.TimeUnit
+
+/** Một lần kiểm: hỏi mọi tài khoản theo dõi trong cùng một lần thức dậy, báo thư mới, ghi một dòng nhật ký. */
+object CheckRunner {
+    private val mutex = Mutex()
+
+    // Một client dùng chung: các request của một lần kiểm đi chung kết nối HTTP/2, đỡ tốn dữ liệu và pin
+    private val http by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .callTimeout(12, TimeUnit.SECONDS)
+            .build()
+    }
+
+    /** Thư mới nhiều hơn mức này trong một lần (vd sau khi mất mạng lâu) thì chỉ lấy metadata chừng ấy thư. */
+    private const val MAX_META_PER_ACCOUNT = 20
+
+    /** Báo thức chỉ giữ máy thức một lúc; quá ngân sách này thì bỏ các tài khoản còn lại tới lần sau. */
+    private const val TIME_BUDGET_MS = 40_000L
+
+    private data class AccountResult(val code: String, val newCount: Int = 0, val notified: Int = 0, val maxLatencySec: Long = -1)
+
+    /** Tối đa số phòng Chat đọc tin trong một lần kiểm, và số tin mỗi phòng: giữ lần kiểm ngắn. */
+    private const val MAX_CHAT_SPACES = 15
+    private const val MAX_CHAT_MESSAGES = 30
+
+    /** Lùi mốc Chat một chút để không sót tin khi đồng hồ máy lệch với Google; tin trùng đã có SeenIds chặn. */
+    private const val CHAT_SKEW_MS = 2 * 60_000L
+
+    suspend fun run(context: Context, trigger: String, scheduledAt: Long = 0) {
+        // Báo thức dự phòng và vòng lặp service có thể trùng lúc: lần đang chạy dở thì bỏ lần này
+        if (!mutex.tryLock()) {
+            RunLog.event(context, "busy", trigger)
+            return
+        }
+        try {
+            withContext(Dispatchers.IO) { runLocked(context, trigger, scheduledAt) }
+        } finally {
+            mutex.unlock()
+        }
+    }
+
+    private suspend fun runLocked(context: Context, trigger: String, scheduledAt: Long) {
+        val start = System.currentTimeMillis()
+        val prefs = Prefs(context)
+        val state = DeviceState.capture(context)
+        // Cột "window" của nhật ký: day = trong giờ thông báo, night = ngoài giờ (chỉ có lần bấm tay)
+        val day = prefs.schedule.isActive(LocalDateTime.now())
+        val api = GmailApi(http)
+        val seen = prefs.loadSeen()
+
+        val results = mutableListOf<String>()
+        val outcomes = mutableListOf<AccountOutcome>()
+        var newCount = 0
+        var notified = 0
+        var maxLatency = -1L
+        prefs.accounts.forEachIndexed { i, email ->
+            val tag = "a${i + 1}"
+            if (System.currentTimeMillis() - start > TIME_BUDGET_MS) {
+                results.add("$tag:skip_time")
+                outcomes.add(AccountOutcome(email, "skip_time"))
+                return@forEachIndexed
+            }
+            if (ResultText.skipBlocked(prefs.adminBlocked(email), trigger)) {
+                results.add("$tag:admin_skip")
+                outcomes.add(AccountOutcome(email, ResultText.ADMIN_BLOCKED))
+                return@forEachIndexed
+            }
+            val r = try {
+                checkAccount(context, api, prefs, seen, email)
+            } catch (e: GmailApi.HttpError) {
+                AccountResult(ResultText.httpResult(e.code, e.reason))
+            } catch (e: java.io.IOException) {
+                AccountResult(if (state.net == "none") "no_net" else "io_${e.javaClass.simpleName}")
+            } catch (e: Exception) {
+                // Một tài khoản lỗi không làm dừng các tài khoản khác (NTF-UC01/BR-9)
+                AccountResult("err_${e.javaClass.simpleName}")
+            }
+            results.add("$tag:${r.code}")
+            trackAdminBlock(context, prefs, email, r.code, trigger)
+
+            // Chat chỉ có ở tài khoản Workspace; lỗi Chat không ảnh hưởng phần Gmail (NTF-UC01/BR-9)
+            var chat = AccountResult("")
+            if (ChatFilter.isWorkspace(email)) {
+                chat = when {
+                    System.currentTimeMillis() - start > TIME_BUDGET_MS -> AccountResult("skip_time")
+                    ResultText.skipBlocked(prefs.chatBlocked(email), trigger) -> AccountResult(ResultText.CHAT_BLOCKED)
+                    else -> try {
+                        checkChat(context, prefs, seen, email)
+                    } catch (e: GmailApi.HttpError) {
+                        AccountResult(ResultText.chatHttpResult(e.code, e.reason))
+                    } catch (e: java.io.IOException) {
+                        AccountResult(if (state.net == "none") "no_net" else "io_${e.javaClass.simpleName}")
+                    } catch (e: Exception) {
+                        AccountResult("err_${e.javaClass.simpleName}")
+                    }
+                }
+                results.add("${tag}c:${chat.code}")
+                trackChatBlock(context, prefs, email, chat.code, trigger)
+            }
+            outcomes.add(AccountOutcome(email, r.code, r.newCount, r.notified, chat.code, chat.notified))
+            newCount += r.newCount + chat.newCount
+            notified += r.notified + chat.notified
+            maxLatency = maxOf(maxLatency, r.maxLatencySec)
+        }
+
+        val uid = Process.myUid()
+        val last = prefs.lastRunAt
+        prefs.lastRunAt = start
+        prefs.lastSummary = RunSummary(start, trigger, outcomes)
+        RunLog.write(
+            context,
+            mapOf(
+                "event" to "run",
+                "ts" to start,
+                "scheduled_delay_s" to if (scheduledAt > 0) (start - scheduledAt) / 1000 else null,
+                "gap_s" to if (last > 0) (start - last) / 1000 else null,
+                "mode" to prefs.mode,
+                "trigger" to trigger,
+                "window" to if (day) "day" else "night",
+                "screen" to if (state.screenOn) "on" else "off",
+                "deep_idle" to state.deepIdle,
+                "light_idle" to state.lightIdle,
+                "power_save" to state.powerSave,
+                "bucket" to state.bucket,
+                "battery" to state.battery,
+                "charging" to state.charging,
+                "net" to state.net,
+                "results" to results.joinToString(" "),
+                "new" to newCount,
+                "notified" to notified,
+                "max_latency_s" to if (maxLatency >= 0) maxLatency else null,
+                // Bộ đếm cộng dồn của app; lưu lượng mỗi ngày tính bằng hiệu giữa các dòng
+                "rx" to TrafficStats.getUidRxBytes(uid),
+                "tx" to TrafficStats.getUidTxBytes(uid),
+                "duration_ms" to System.currentTimeMillis() - start,
+            ),
+        )
+        StatusWidget.update(context)
+        RunLog.pruneIfDue(context)
+    }
+
+    /**
+     * Bị IT chặn: đặt cờ (các lần tự kiểm sau bỏ qua tài khoản này) và báo bằng thông báo hệ thống. Lần thử lại
+     * thành công thì bỏ cờ và gỡ thông báo; lỗi khác (mạng…) không đủ để coi là hết bị chặn (NTF-UC01/BR-10).
+     */
+    private fun trackAdminBlock(context: Context, prefs: Prefs, email: String, code: String, trigger: String) {
+        val blocked = prefs.adminBlocked(email)
+        if (code == ResultText.ADMIN_BLOCKED) {
+            prefs.setAdminBlocked(email, true)
+            if (ResultText.notifyBlocked(blocked, trigger)) Notifier.adminBlocked(context, email)
+        } else if (blocked && !ResultText.isProblem(code)) {
+            prefs.setAdminBlocked(email, false)
+            Notifier.cancelAdminBlocked(context, email)
+        }
+    }
+
+    /** Như [trackAdminBlock], cho phần Chat của tài khoản. */
+    private fun trackChatBlock(context: Context, prefs: Prefs, email: String, code: String, trigger: String) {
+        val blocked = prefs.chatBlocked(email)
+        if (code == ResultText.CHAT_BLOCKED) {
+            prefs.setChatBlocked(email, true)
+            if (ResultText.notifyBlocked(blocked, trigger)) Notifier.adminBlocked(context, email, chat = true)
+        } else if (blocked && !ResultText.isProblem(code)) {
+            prefs.setChatBlocked(email, false)
+            Notifier.cancelAdminBlocked(context, email, chat = true)
+        }
+    }
+
+    /**
+     * Tin Google Chat mới của một tài khoản Workspace (NTF-UC01/BR-4). Chỉ đọc tin ở phòng có hoạt động sau mốc;
+     * mỗi phòng lọc theo cài đặt thông báo, tắt tiếng và mốc đã đọc của người dùng.
+     */
+    private suspend fun checkChat(context: Context, prefs: Prefs, seen: SeenIds, email: String): AccountResult {
+        val token = when (val t = GoogleAuth.silentToken(context, email, GoogleAuth.CHAT)) {
+            is GoogleAuth.Token.Ok -> t.accessToken
+            // Quyền Chat cấp trong app (tab Tài khoản); không báo thông báo hệ thống vì Gmail vẫn chạy
+            is GoogleAuth.Token.NeedsUi -> return AccountResult(ResultText.CHAT_GRANT)
+            is GoogleAuth.Token.Failed -> return AccountResult("auth_${t.reason}")
+        }
+        val api = ChatApi(http)
+        val checkStart = System.currentTimeMillis()
+        val spaces = try {
+            api.spaces(token)
+        } catch (e: GmailApi.HttpError) {
+            if (e.code == 401) GoogleAuth.clearToken(context, token)
+            throw e
+        }
+
+        // Lần đầu chỉ lấy mốc, không báo dồn tin cũ (NTF-UC01/BR-8)
+        val since = prefs.chatSince(email)
+        if (since == null) {
+            prefs.setChatSince(email, checkStart)
+            return AccountResult("init")
+        }
+
+        val active = spaces.filter { it.lastActiveMs > since }.sortedByDescending { it.lastActiveMs }.take(MAX_CHAT_SPACES)
+        var me = prefs.chatMe(email)
+        val toNotify = mutableListOf<Pair<ChatApi.Space, ChatApi.Message>>()
+        var newCount = 0
+        for (space in active) {
+            if (me == null) {
+                me = try {
+                    api.myName(token, space.name, email)
+                } catch (e: GmailApi.HttpError) {
+                    null
+                }
+                me?.let { prefs.setChatMe(email, it) }
+            }
+            // Không đọc được cài đặt hay mốc đã đọc của phòng thì vẫn xét tin, thà báo thừa còn hơn sót
+            val setting = try {
+                api.setting(token, space.name)
+            } catch (e: GmailApi.HttpError) {
+                ChatApi.Setting(null, false)
+            }
+            if (setting.muted || (setting.level == ChatFilter.OFF && space.type != ChatFilter.DM)) continue
+            val readUpTo = try {
+                api.readUpTo(token, space.name)
+            } catch (e: GmailApi.HttpError) {
+                0L
+            }
+            val after = maxOf(since - CHAT_SKEW_MS, readUpTo)
+            for (m in api.messages(token, space, after, MAX_CHAT_MESSAGES)) {
+                if (!ChatFilter.shouldNotify(m.msg, setting.level, setting.muted, me, readUpTo)) continue
+                // Ghi "đã báo" trước rồi mới phát (NTF-UC01/BR-7)
+                if (!seen.add("$email|${m.msg.name}")) continue
+                newCount++
+                toNotify.add(space to m)
+            }
+        }
+        prefs.saveSeen(seen)
+        prefs.setChatSince(email, checkStart)
+        val notified = Notifier.chats(context, email, toNotify)
+        return AccountResult("ok", newCount, notified)
+    }
+
+    private suspend fun checkAccount(context: Context, api: GmailApi, prefs: Prefs, seen: SeenIds, email: String): AccountResult {
+        val token = when (val t = GoogleAuth.silentToken(context, email)) {
+            is GoogleAuth.Token.Ok -> t.accessToken
+            is GoogleAuth.Token.NeedsUi -> {
+                if (!prefs.needsReauth(email)) {
+                    prefs.setNeedsReauth(email, true)
+                    Notifier.reauth(context, email)
+                }
+                return AccountResult("auth_ui")
+            }
+            is GoogleAuth.Token.Failed -> return AccountResult("auth_${t.reason}")
+        }
+        prefs.setNeedsReauth(email, false)
+
+        // Lần đầu chỉ lấy mốc, không báo thư cũ (NTF-UC01/BR-8)
+        val startId = prefs.historyId(email)
+        if (startId == null) {
+            prefs.setHistoryId(email, api.profile(token).historyId)
+            return AccountResult("init")
+        }
+
+        val history = try {
+            api.history(token, startId)
+        } catch (e: GmailApi.HttpError) {
+            when (e.code) {
+                // Mốc hết hạn: lấy mốc mới, bỏ qua thư trong khoảng bị mất thay vì báo dồn (BR-8)
+                404 -> {
+                    prefs.setHistoryId(email, api.profile(token).historyId)
+                    return AccountResult("resync")
+                }
+                401 -> GoogleAuth.clearToken(context, token)
+            }
+            throw e
+        }
+
+        var maxLatency = -1L
+        val toNotify = mutableListOf<GmailApi.Meta>()
+        val fresh = history.messageIds.filter { "$email|$it" !in seen }
+        for (id in fresh.take(MAX_META_PER_ACCOUNT)) {
+            val meta = try {
+                api.meta(token, id)
+            } catch (e: GmailApi.HttpError) {
+                if (e.code == 404) continue // thư đã bị xoá trước khi kịp đọc metadata
+                throw e
+            }
+            if (!MailFilter.shouldNotify(meta.labelIds)) continue
+            val key = "$email|$id"
+            // Ghi "đã báo" trước rồi mới phát: app bị giết giữa chừng thì thà sót một thông báo còn hơn báo lặp (BR-7)
+            if (!seen.add(key)) continue
+            toNotify.add(meta)
+        }
+        prefs.saveSeen(seen)
+        // Nhiều thư một lúc (vd thư đến trong giờ nghỉ) thì báo gộp, chỉ kêu một lần (NTF-UC01/BR-1)
+        val notified = Notifier.mails(context, email, toNotify)
+        if (notified > 0) {
+            toNotify.filter { it.internalDate > 0 }.forEach {
+                maxLatency = maxOf(maxLatency, (System.currentTimeMillis() - it.internalDate) / 1000)
+            }
+        }
+        // Chỉ dời mốc sau khi đã xử lý xong các thư của lần này
+        prefs.setHistoryId(email, history.historyId)
+        return AccountResult("ok", fresh.size, notified, maxLatency)
+    }
+}

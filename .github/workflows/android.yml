@@ -1,5 +1,6 @@
-# CI/CD: mỗi lần push code lên main → chạy unit test → build APK ký bằng khoá cố định → tạo bản phát hành
-# trên GitHub (kèm danh sách thay đổi) → cập nhật mục "Bản mới nhất" trong README. Không cần Android Studio.
+# CI/CD Personal Extension: mỗi lần push code lên main → chạy unit test của mọi module (app chủ, core, tiện ích)
+# → build một APK gộp mọi tiện ích, ký bằng khoá cố định → tạo bản phát hành trên GitHub (kèm danh sách thay đổi)
+# → cập nhật mục "Bản mới nhất" trong README. Không cần Android Studio.
 name: Android
 
 on:
@@ -75,17 +76,17 @@ jobs:
           ANDROID_KEY_ALIAS: app
         run: |
           gradle --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/gmailassistant.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/personalextension.apk"
 
       # Ghi chú gồm cách cài, SHA-1 và danh sách thay đổi GitHub tự sinh từ các commit kể từ bản trước
       - name: Phát hành
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="poc-v${{ github.run_number }}"
-          gh release create "$tag" "$RUNNER_TEMP/gmailassistant.apk" \
-            --title "Gmail Assistant 0.1.${{ github.run_number }}" \
-            --notes "Tải gmailassistant.apk về điện thoại rồi mở để cài đè lên bản cũ (giữ nguyên dữ liệu). SHA-1 khoá ký (OAuth client Android, package app.gmailassistant): $SIGNING_SHA1" \
+          tag="pex-v${{ github.run_number }}"
+          gh release create "$tag" "$RUNNER_TEMP/personalextension.apk" \
+            --title "Personal Extension 0.2.${{ github.run_number }}" \
+            --notes "Tải personalextension.apk về điện thoại rồi mở để cài đè lên bản cũ (giữ nguyên dữ liệu). SHA-1 khoá ký (OAuth client Android, package com.personalextension.app): $SIGNING_SHA1" \
             --generate-notes \
             --target "${{ github.sha }}" --latest
 
@@ -96,18 +97,18 @@ jobs:
         id: public
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          PUBLIC_REPO: VuQuynhAnh/GmailAssistant-releases
+          PUBLIC_REPO: VuQuynhAnh/PersonalExtension-releases
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Chưa đặt Secret RELEASES_TOKEN: app chưa tự cập nhật được (README, mục Cập nhật ngay trong app)"
             exit 0
           fi
-          tag="poc-v${{ github.run_number }}"
+          tag="pex-v${{ github.run_number }}"
           # Ghi chú công khai lấy từ bản phát hành private vừa tạo: cách cài, SHA-1 khoá ký (không bí mật), danh sách thay đổi
           GH_TOKEN="${{ github.token }}" gh release view "$tag" --json body -q .body > "$RUNNER_TEMP/notes.md"
-          gh release create "$tag" "$RUNNER_TEMP/gmailassistant.apk" \
+          gh release create "$tag" "$RUNNER_TEMP/personalextension.apk" \
             --repo "$PUBLIC_REPO" \
-            --title "Gmail Assistant 0.1.${{ github.run_number }}" \
+            --title "Personal Extension 0.2.${{ github.run_number }}" \
             --notes-file "$RUNNER_TEMP/notes.md" \
             --latest
           echo "published=true" >> "$GITHUB_OUTPUT"
@@ -115,7 +116,7 @@ jobs:
       # Cập nhật mục giữa hai dấu BUILD:START / BUILD:END trong README; commit có [skip ci] để không build vòng lặp
       - name: Cập nhật README
         env:
-          VERSION: 0.1.${{ github.run_number }}
+          VERSION: 0.2.${{ github.run_number }}
           RUN_NUMBER: ${{ github.run_number }}
           REPO: ${{ github.repository }}
           PUBLISHED: ${{ steps.public.outputs.published }}
@@ -127,10 +128,10 @@ jobs:
           e = os.environ
           # Chưa phát hành công khai (chưa đặt RELEASES_TOKEN) thì link repo công khai sẽ 404: trỏ về bản trong repo này
           if e.get("PUBLISHED") == "true":
-              apk = ("[gmailassistant.apk](https://github.com/VuQuynhAnh/GmailAssistant-releases/releases/latest/download/gmailassistant.apk) "
+              apk = ("[personalextension.apk](https://github.com/VuQuynhAnh/PersonalExtension-releases/releases/latest/download/personalextension.apk) "
                      "(repo công khai chỉ chứa APK; link luôn trỏ tới bản mới nhất)")
           else:
-              apk = (f"[gmailassistant.apk](https://github.com/{e['REPO']}/releases/latest/download/gmailassistant.apk) "
+              apk = (f"[personalextension.apk](https://github.com/{e['REPO']}/releases/latest/download/personalextension.apk) "
                      "(repo private, cần đăng nhập GitHub; chưa có bản công khai vì chưa đặt Secret RELEASES_TOKEN)")
           block = "\n".join([
               "<!-- BUILD:START -->",

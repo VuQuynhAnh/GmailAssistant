@@ -1,0 +1,337 @@
+package com.personalextension.gmail
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.Icon
+import android.os.Build
+import android.provider.Settings
+import java.time.LocalDateTime
+
+object Notifier {
+    const val CH_MAIL = "mail"
+    const val CH_CHAT = "chat"
+    private const val CHAT_PACKAGE = "com.google.android.apps.dynamite"
+    private const val TAG_CHAT = "chat"
+    private const val TAG_CHAT_SUMMARY = "chat-summary"
+    private const val CH_STATUS = "status"
+    const val SERVICE_ID = 1
+    private const val GMAIL_PACKAGE = "com.google.android.gm"
+    private const val TAG_MAIL = "mail"
+    private const val TAG_SUMMARY = "mail-summary"
+    private const val TAG_BLOCKED = "admin-blocked"
+
+    /** Màu nhấn của app (xanh của icon), cho tên app và nút trên thông báo. */
+    const val ACCENT = 0xFF1A73E8.toInt()
+
+    /** Bảng màu ảnh đại diện người gửi: đủ tương phản với chữ trắng. */
+    private val AVATAR_COLORS = intArrayOf(
+        0xFF1A73E8.toInt(), 0xFFD93025.toInt(), 0xFF188038.toInt(),
+        0xFFE37400.toInt(), 0xFF9334E6.toInt(), 0xFF007B83.toInt(),
+    )
+
+    fun createChannels(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CH_MAIL, "Thư mới", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Mỗi thư mới cần báo một thông báo"
+                // Màn hình khoá theo cài đặt ẩn nội dung nhạy cảm của Android (NTF-UC01/BR-5)
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_CHAT, "Tin Chat mới", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Tin Google Chat mới của tài khoản công ty"
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_STATUS, "Trạng thái theo dõi", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Cần cấp lại quyền, dịch vụ nền đang chạy"
+            },
+        )
+    }
+
+    fun canPost(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /** Trang cài đặt của kênh "Thư mới": ColorOS thường tắt sẵn thông báo nổi và thông báo màn khoá cho app mới cài. */
+    fun channelSettingsIntent(context: Context): Intent =
+        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, CH_MAIL)
+
+    /**
+     * Báo các thư mới của một tài khoản trong một lần kiểm (NTF-UC01/BR-1, BR-5, BR-6):
+     * - tiêu đề là tên người gửi, dòng chính là tiêu đề thư, mở rộng ra thì thấy thêm đoạn trích;
+     * - thiếu người gửi hay tiêu đề vẫn báo, vì ưu tiên phát được thông báo;
+     * - bấm vào mở app Gmail; Gmail Assistant không tự hiển thị nội dung;
+     * - thư của cùng tài khoản gom thành nhóm. Nhiều thư một lúc (vd thư dồn trong giờ nghỉ) thì các thư lẻ
+     *   im lặng, chỉ thông báo tóm tắt "n thư mới" kêu một lần.
+     * Trả về số thư đã báo (0 khi chưa có quyền thông báo).
+     */
+    fun mails(context: Context, email: String, metas: List<GmailApi.Meta>): Int {
+        if (metas.isEmpty() || !canPost(context)) return 0
+        val batch = metas.size > 1
+        metas.forEach { post(context, email, it.id, it.from, it.subject, it.snippet, it.internalDate, silent = batch) }
+        postSummary(context, email, chat = false, alert = batch)
+        return metas.size
+    }
+
+    /**
+     * Tin Google Chat mới của một tài khoản (NTF-UC01/BR-5): tiêu đề là tên phòng (tin nhắn riêng thì "Tin nhắn riêng"),
+     * nội dung là vài dòng đầu của tin. Nhiều tin một lần kiểm thì tin lẻ im lặng, tóm tắt kêu một lần.
+     * Trả về số tin đã báo (0 khi chưa có quyền thông báo).
+     */
+    fun chats(context: Context, email: String, items: List<Pair<ChatApi.Space, ChatApi.Message>>): Int {
+        if (items.isEmpty() || !canPost(context)) return 0
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val batch = items.size > 1
+        val group = "chat:$email"
+        val apps = chatApps(context)
+        items.forEach { (space, m) ->
+            val title = when {
+                space.type == ChatFilter.DM -> "Tin nhắn riêng"
+                space.title.isNotBlank() -> space.title
+                else -> "Nhóm chat"
+            }
+            val text = m.text.trim().take(300).ifEmpty { "(tin có tệp, thẻ hoặc hình)" }
+            val n = Notification.Builder(context, CH_CHAT)
+                .setSmallIcon(R.drawable.gmail_ic_notify)
+                .setColor(ACCENT)
+                .setLargeIcon(avatar(context, title))
+                .setContentTitle(title)
+                .setContentText(text)
+                .setSubText(email)
+                .setStyle(Notification.BigTextStyle().setBigContentTitle(title).bigText(text))
+                .setWhen(if (m.msg.createTimeMs > 0) m.msg.createTimeMs else System.currentTimeMillis())
+                .setShowWhen(true)
+                .setCategory(Notification.CATEGORY_MESSAGE)
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicVersion(context, "Có tin Chat mới", email))
+                .setGroup(group)
+                .setGroupAlertBehavior(if (batch) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_ALL)
+                .setContentIntent(openPackage(context, m.msg.name.hashCode(), *apps))
+                .setAutoCancel(true)
+                .build()
+            nm.notify(TAG_CHAT, "$email|${m.msg.name}".hashCode(), n)
+        }
+        postSummary(context, email, chat = true, alert = batch)
+        return items.size
+    }
+
+    /** Thông báo thử với dữ liệu giả, để xem cách hiển thị và quyền thông báo mà không cần thư thật (NTF-UC02/BR-7). */
+    fun test(context: Context): Boolean = post(
+        context,
+        email = "thông báo thử",
+        messageId = "test",
+        from = "Người gửi thử <thu@example.com>",
+        subject = "Đây là thông báo thử của Gmail Assistant",
+        snippet = "Thấy thông báo này nổi lên đầu màn hình và trên màn khoá là cài đặt thông báo đã ổn.",
+        receivedAt = System.currentTimeMillis(),
+        silent = false,
+    )
+
+    private fun post(
+        context: Context,
+        email: String,
+        messageId: String,
+        from: String?,
+        subject: String?,
+        snippet: String?,
+        receivedAt: Long,
+        silent: Boolean,
+    ): Boolean {
+        if (!canPost(context)) return false
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val sender = MailText.senderName(from) ?: "Người gửi không rõ"
+        val title = subject?.takeIf { it.isNotBlank() } ?: "(không tiêu đề)"
+        val excerpt = snippet?.let { MailText.decodeEntities(it).trim() }?.takeIf { it.isNotEmpty() }
+        val group = "mail:$email"
+
+        val n = Notification.Builder(context, CH_MAIL)
+            .setSmallIcon(R.drawable.gmail_ic_notify)
+            .setColor(ACCENT)
+            .setLargeIcon(avatar(context, sender))
+            .setContentTitle(sender)
+            .setContentText(title)
+            .setSubText(email)
+            .setStyle(
+                Notification.BigTextStyle()
+                    .setBigContentTitle(sender)
+                    .bigText(if (excerpt != null) "$title\n$excerpt" else title),
+            )
+            .setWhen(if (receivedAt > 0) receivedAt else System.currentTimeMillis())
+            .setShowWhen(true)
+            .setCategory(Notification.CATEGORY_EMAIL)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion(context, "Có thư mới", email))
+            .setGroup(group)
+            // Trong nhóm: thư lẻ im lặng khi báo gộp, để tóm tắt kêu thay
+            .setGroupAlertBehavior(if (silent) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_ALL)
+            .setContentIntent(openPackage(context, messageId.hashCode(), GMAIL_PACKAGE))
+            .setAutoCancel(true)
+            .build()
+        nm.notify(TAG_MAIL, "$email|$messageId".hashCode(), n)
+        return true
+    }
+
+    /**
+     * Từ hai thư (hoặc hai tin Chat) trở lên của một tài khoản: một thông báo tóm tắt "n thư mới" / "n tin Chat mới"
+     * liệt kê từng dòng. [alert]: tóm tắt kêu (báo gộp); không thì im vì thông báo lẻ vừa kêu rồi.
+     */
+    private fun postSummary(context: Context, email: String, chat: Boolean, alert: Boolean) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val group = (if (chat) "chat:" else "mail:") + email
+        val tag = if (chat) TAG_CHAT else TAG_MAIL
+        val channel = if (chat) CH_CHAT else CH_MAIL
+        val items = nm.activeNotifications.filter {
+            it.tag == tag && it.notification.group == group &&
+                (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0
+        }
+        if (items.size < 2) return
+        val style = Notification.InboxStyle().setSummaryText(email)
+        items.sortedByDescending { it.notification.`when` }.take(6).forEach {
+            val ex = it.notification.extras
+            style.addLine("${ex.getCharSequence(Notification.EXTRA_TITLE) ?: ""}  ${ex.getCharSequence(Notification.EXTRA_TEXT) ?: ""}")
+        }
+        val text = "${items.size} " + (if (chat) "tin Chat mới" else "thư mới")
+        val apps = if (chat) chatApps(context) else arrayOf(GMAIL_PACKAGE)
+        val summary = Notification.Builder(context, channel)
+            .setSmallIcon(R.drawable.gmail_ic_notify)
+            .setColor(ACCENT)
+            .setContentTitle(text)
+            .setContentText(email)
+            .setSubText(email)
+            .setStyle(style)
+            .setCategory(if (chat) Notification.CATEGORY_MESSAGE else Notification.CATEGORY_EMAIL)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion(context, text, email))
+            .setGroup(group)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(if (alert) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_CHILDREN)
+            .setContentIntent(openPackage(context, group.hashCode(), *apps))
+            .setAutoCancel(true)
+            .build()
+        nm.notify(if (chat) TAG_CHAT_SUMMARY else TAG_SUMMARY, email.hashCode(), summary)
+    }
+
+    /** Bản hiện trên màn khoá khi Android ẩn nội dung nhạy cảm: không lộ người gửi hay tiêu đề. */
+    private fun publicVersion(context: Context, title: String, email: String): Notification =
+        Notification.Builder(context, CH_MAIL)
+            .setSmallIcon(R.drawable.gmail_ic_notify)
+            .setColor(ACCENT)
+            .setContentTitle(title)
+            .setContentText(email)
+            .build()
+
+    /** Ảnh đại diện tròn có chữ cái đầu của người gửi, màu cố định theo người gửi. */
+    private fun avatar(context: Context, name: String): Icon {
+        val size = (48 * context.resources.displayMetrics.density).toInt().coerceAtLeast(48)
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = AVATAR_COLORS[MailText.colorIndex(name, AVATAR_COLORS.size)]
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+        paint.color = Color.WHITE
+        paint.textSize = size * 0.45f
+        paint.textAlign = Paint.Align.CENTER
+        paint.typeface = Typeface.DEFAULT_BOLD
+        val baseline = size / 2f - (paint.descent() + paint.ascent()) / 2f
+        canvas.drawText(MailText.initial(name), size / 2f, baseline, paint)
+        return Icon.createWithBitmap(bmp)
+    }
+
+    /** App mở khi bấm thông báo tin Chat, theo cài đặt; máy không có app đã chọn thì mở app còn lại (NTF-UC01/BR-6). */
+    private fun chatApps(context: Context): Array<String> =
+        if (Prefs(context).chatOpensGmail) arrayOf(GMAIL_PACKAGE, CHAT_PACKAGE) else arrayOf(CHAT_PACKAGE, GMAIL_PACKAGE)
+
+    /** Mở app đầu tiên trong [pkgs] có trên máy (NTF-UC01/BR-6); không có app nào thì mở Gmail Assistant. */
+    private fun openPackage(context: Context, requestCode: Int, vararg pkgs: String): PendingIntent {
+        val open = pkgs.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
+            ?: Intent(context, MainActivity::class.java)
+        return PendingIntent.getActivity(
+            context, requestCode, open,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    /** Tài khoản cần cấp lại quyền: chỉ làm được trong app, nên báo một lần để người dùng mở app. */
+    fun reauth(context: Context, email: String) {
+        if (!canPost(context)) return
+        val n = Notification.Builder(context, CH_STATUS)
+            .setSmallIcon(R.drawable.gmail_ic_notify)
+            .setColor(ACCENT)
+            .setContentTitle("Cần cấp lại quyền đọc thư")
+            .setContentText(email)
+            .setStyle(Notification.BigTextStyle().bigText("$email\nMở Personal Extension → Gmail Assistant → tab Tài khoản → Cấp lại."))
+            .setContentIntent(openApp(context))
+            .setAutoCancel(true)
+            .build()
+        context.getSystemService(NotificationManager::class.java).notify("reauth", email.hashCode(), n)
+    }
+
+    /**
+     * IT công ty chặn app đọc Gmail ([chat] `false`) hoặc Google Chat ([chat] `true`) của tài khoản: báo để người dùng
+     * biết vì sao không còn thông báo (NTF-UC01/BR-10).
+     */
+    fun adminBlocked(context: Context, email: String, chat: Boolean = false) {
+        if (!canPost(context)) return
+        val what = if (chat) "Google Chat" else "Gmail"
+        val n = Notification.Builder(context, CH_STATUS)
+            .setSmallIcon(R.drawable.gmail_ic_notify)
+            .setColor(ACCENT)
+            .setContentTitle(if (chat) "Google từ chối đọc Chat (thường do IT chặn)" else "IT công ty đã chặn quyền đọc thư")
+            .setContentText(email)
+            .setStyle(
+                Notification.BigTextStyle().bigText(
+                    "$email\nQuản trị viên Google Workspace không cho app đọc $what của tài khoản này, chỉ IT mở lại được. " +
+                        "App đã ngừng tự kiểm $what của tài khoản này; bấm Kiểm ngay trong app để thử lại.",
+                ),
+            )
+            .setContentIntent(openApp(context))
+            .setAutoCancel(true)
+            .build()
+        context.getSystemService(NotificationManager::class.java).notify(blockedTag(chat), email.hashCode(), n)
+    }
+
+    fun cancelAdminBlocked(context: Context, email: String, chat: Boolean = false) =
+        context.getSystemService(NotificationManager::class.java).cancel(blockedTag(chat), email.hashCode())
+
+    private fun blockedTag(chat: Boolean) = if (chat) "$TAG_BLOCKED-chat" else TAG_BLOCKED
+
+    /** Thông báo thường trực bắt buộc của dịch vụ nền trong giờ thông báo (chế độ B). */
+    fun serviceNotification(context: Context): Notification =
+        Notification.Builder(context, CH_STATUS)
+            .setSmallIcon(R.drawable.gmail_ic_notify)
+            .setColor(ACCENT)
+            .setContentTitle("Đang theo dõi thư")
+            .setContentText(serviceText(context))
+            .setShowWhen(false)
+            .setContentIntent(openApp(context))
+            .setOngoing(true)
+            .build()
+
+    private fun serviceText(context: Context): String {
+        val prefs = Prefs(context)
+        val end = prefs.schedule.currentEnd(LocalDateTime.now())
+        val until = if (end != null) " tới %02d:%02d".format(end.hour, end.minute) else ""
+        return "Kiểm mỗi ${prefs.dayMinutes} phút$until"
+    }
+
+    private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
+        context, 0, Intent(context, MainActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+}

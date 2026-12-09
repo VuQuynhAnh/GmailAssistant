@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- updatePeriodMillis = 0: tiện ích chỉ cập nhật sau mỗi lần kiểm, không tự đánh thức máy (NTF-UC02/BR-5) -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/gmail_widget_description"
+    android:initialLayout="@layout/gmail_widget_status"
+    android:minWidth="180dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="160dp"
+    android:minResizeHeight="40dp"
+    android:previewLayout="@layout/gmail_widget_status"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="3"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

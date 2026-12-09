@@ -1,25 +1,27 @@
+// App chủ Personal Extension (PEX): màn Tiện ích, Cài đặt, cập nhật app; gộp mọi tiện ích vào một APK
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Khoá ký cố định (release-key.p12, CI tạo một lần, mật khẩu ở Secret ANDROID_KEYSTORE_PASSWORD).
-// SHA-1 của khoá phải cố định vì OAuth client Android của Google đăng ký theo nó.
+// Khoá ký cố định (release-key.p12 ở gốc repo, CI tạo một lần, mật khẩu ở Secret ANDROID_KEYSTORE_PASSWORD).
+// SHA-1 của khoá phải cố định vì OAuth client Android của Google (tiện ích Gmail) đăng ký theo nó.
 // Không có khoá thì ký bằng khoá debug: chỉ để chạy thử, đăng nhập Google sẽ không qua.
 val releaseKeystore = System.getenv("ANDROID_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
 
 android {
-    namespace = "app.gmailassistant"
+    namespace = "com.personalextension.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.gmailassistant"
+        applicationId = "com.personalextension.app"
         minSdk = 26
         // Khớp Android 15 của máy đích để chịu đúng luật dịch vụ nền của Android 15
         targetSdk = 35
+        // CI truyền số lần build: mỗi bản mới có versionCode lớn hơn, khớp số ở đuôi tag pex-v<n> (APP-UC01/BR-2)
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
-        versionName = "0.1.${System.getenv("VERSION_CODE") ?: "0"}"
+        versionName = "0.2.${System.getenv("VERSION_CODE") ?: "0"}"
     }
 
     signingConfigs {
@@ -53,7 +55,6 @@ android {
         jvmTarget = "17"
     }
 
-    // PoC: không chặn bản build vì cảnh báo lint
     lint {
         abortOnError = false
         checkReleaseBuilds = false
@@ -61,17 +62,19 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:api"))
+    implementation(project(":core:ui"))
+    implementation(project(":plugins:gmail"))
+    implementation(project(":plugins:lunarcalendar"))
+
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.work:work-runtime-ktx:2.10.0")
-    implementation("com.google.android.gms:play-services-auth:21.3.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
     testImplementation("junit:junit:4.13.2")
 }

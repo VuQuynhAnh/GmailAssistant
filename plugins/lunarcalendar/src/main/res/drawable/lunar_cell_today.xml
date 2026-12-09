@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ô hôm nay: nền vàng đặc, nổi nhất trên lịch (CAL-UC01/BR-2) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#D4AF37" />
+    <corners android:radius="8dp" />
+</shape>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nền lúc app đang mở (trước khi MainActivity áp lựa chọn sáng/tối); máy bật chế độ tối thì dùng values-night -->
+<resources>
+    <style name="lunar_AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar" />
+</resources>

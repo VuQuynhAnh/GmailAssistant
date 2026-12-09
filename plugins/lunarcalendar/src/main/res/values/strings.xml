@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lunar_app_name">Lịch âm</string>
+    <string name="lunar_widget_description">Lịch tháng có ngày âm, ngày lễ, tiết khí và can chi hôm nay</string>
+    <string name="lunar_pin_widget">Thêm widget ra màn hình chính</string>
+    <string name="lunar_pin_manual">Giữ ngón tay ở chỗ trống trên màn hình chính → Tiện ích → Personal Extension → Lịch âm, kéo ra màn hình.</string>
+</resources>
