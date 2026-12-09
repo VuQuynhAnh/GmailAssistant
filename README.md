@@ -136,7 +136,7 @@ Mở **Personal Extension** → thẻ **Gmail Assistant**. Lần đầu tiện �
 | Tab | Nội dung |
 |---|---|
 | Tổng quan | Chấm trạng thái chung và từng tài khoản (bấm vào xem chi tiết), bật/tắt theo dõi, đang trong hay ngoài giờ thông báo, việc cần xử lý, **lần kiểm gần nhất**, lần kế tiếp, Kiểm ngay |
-| Tài khoản | Tài khoản: mỗi tài khoản một **chấm trạng thái** (xanh lá bình thường, vàng cần cấp quyền, đỏ chưa kết nối), bấm vào mở popup trạng thái Gmail/Chat, Cấp lại quyền, Xoá; Thêm. **Giờ thông báo**, chu kỳ và cách chạy nền (**Ưu tiên tối ưu pin** / **Ưu tiên thông báo chính xác**, dấu ! giải thích), quyền và thông báo thử, Xuất CSV nhật ký |
+| Tài khoản | Tài khoản: mỗi tài khoản một **chấm trạng thái** (xanh lá bình thường, vàng cần cấp quyền, đỏ chưa kết nối), bấm vào mở popup trạng thái Gmail/Chat, Cấp lại quyền, Xoá; Thêm. **Giờ thông báo**, chu kỳ và cách chạy nền (**Ưu tiên tối ưu pin** / **Ưu tiên thông báo chính xác**, icon dấu hỏi giải thích), quyền và thông báo thử, Xuất CSV nhật ký |
 | Hướng dẫn | Các bước thiết lập quan trọng kèm nút mở thẳng trang cần làm, tự đánh dấu bước đã xong |
 
 Giao diện theo Material You: Android 12+ lấy màu theo hình nền, cả trong app và tiện ích.
