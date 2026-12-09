@@ -8,6 +8,7 @@ import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.os.Build
@@ -80,7 +81,7 @@ class TriggerZoneService : Service() {
         if (hidden) return
         val config = CircleSettings(this).zone
         val wm = getSystemService(WindowManager::class.java) ?: return
-        val (sw, sh) = screenSize(wm)
+        val (sw, sh) = ScreenInfo.realSize(this) ?: return
         val rect = ZoneGeometry.place(config, sw, sh, resources.displayMetrics.density)
         val params = (zoneView?.layoutParams as? WindowManager.LayoutParams) ?: newParams()
         params.x = rect.x
@@ -116,21 +117,13 @@ class TriggerZoneService : Service() {
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.START
-        if (Build.VERSION.SDK_INT >= 28) {
+        // Cho đặt vùng đè lên vùng khuyết (mẫu Quanh camera), cả khi xoay ngang
+        if (Build.VERSION.SDK_INT >= 30) {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        } else if (Build.VERSION.SDK_INT >= 28) {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
     }
-
-    @Suppress("DEPRECATION")
-    private fun screenSize(wm: WindowManager): Pair<Int, Int> =
-        if (Build.VERSION.SDK_INT >= 30) {
-            val b = wm.maximumWindowMetrics.bounds
-            b.width() to b.height()
-        } else {
-            val m = android.util.DisplayMetrics()
-            wm.defaultDisplay.getRealMetrics(m)
-            m.widthPixels to m.heightPixels
-        }
 
     private fun removeView() {
         val v = zoneView ?: return
@@ -159,19 +152,19 @@ class TriggerZoneService : Service() {
         }
     }
 
-    private fun applyHidden(value: Boolean) {
+    private fun applyHidden(value: Boolean, autoShowLater: Boolean) {
         main.removeCallbacks(autoShow)
         hidden = value
         if (value) {
             removeView()
             // Phòng khi bước chụp hỏng giữa chừng mà không ai gọi hiện lại: vùng không bao giờ mất hẳn
-            main.postDelayed(autoShow, 60_000)
+            if (autoShowLater) main.postDelayed(autoShow, 60_000)
         } else {
             applyConfig()
         }
     }
 
-    private val autoShow = Runnable { applyHidden(false) }
+    private val autoShow = Runnable { applyHidden(false, false) }
 
     companion object {
         @Volatile
@@ -197,16 +190,21 @@ class TriggerZoneService : Service() {
             Handler(Looper.getMainLooper()).post { instance?.applyConfig() }
         }
 
-        /** Ẩn vùng trước khi chụp để nó không lọt vào ảnh và không đè lên màn khoanh; hiện lại khi xong (CTS-UC01/BR-1). */
-        fun setHidden(hidden: Boolean) {
-            Handler(Looper.getMainLooper()).post { instance?.applyHidden(hidden) }
+        /**
+         * Ẩn vùng trước khi chụp để nó không lọt vào ảnh và không đè lên màn khoanh; hiện lại khi xong (CTS-UC01/BR-1).
+         * [autoShowLater]: tự hiện lại sau 60 giây phòng bước chụp hỏng giữa chừng; màn đặt vùng tắt cờ này vì người
+         * dùng có thể chỉnh lâu hơn thế.
+         */
+        fun setHidden(hidden: Boolean, autoShowLater: Boolean = true) {
+            Handler(Looper.getMainLooper()).post { instance?.applyHidden(hidden, autoShowLater) }
         }
     }
 }
 
 /**
- * Dải vùng kích hoạt: mờ theo cài đặt, sáng dần trong lúc giữ. Giữ đủ [ZoneConfig.holdSeconds] thì gọi [onHeld];
- * nhấc tay hay kéo ngón ra xa trước đó thì huỷ (CTS-UC02/BR-3).
+ * Vùng kích hoạt vẽ theo hình đã chọn: mờ theo cài đặt, phần sáng dâng dần từ dưới lên trong lúc giữ. Giữ đủ
+ * [ZoneConfig.holdSeconds] thì gọi [onHeld]; nhấc tay hay kéo ngón ra xa trước đó thì huỷ (CTS-UC02/BR-3).
+ * Chạm vào góc cửa sổ nằm ngoài hình tròn/bầu dục không tính là giữ (CTS-UC02/BR-4).
  */
 @SuppressLint("ViewConstructor")
 private class ZoneView(context: Context, config: ZoneConfig, private val onHeld: () -> Unit) : View(context) {
@@ -219,11 +217,13 @@ private class ZoneView(context: Context, config: ZoneConfig, private val onHeld:
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()
+    private val shapePath = Path()
     private var downAt = 0L
     private var downX = 0f
     private var downY = 0f
     private var holding = false
-    private val slop = 24 * resources.displayMetrics.density
+    private val density = resources.displayMetrics.density
+    private val slop = 24 * density
 
     private val tick = object : Runnable {
         override fun run() {
@@ -243,26 +243,36 @@ private class ZoneView(context: Context, config: ZoneConfig, private val onHeld:
         if (!holding) 0f else ((SystemClock.uptimeMillis() - downAt) / (config.holdSeconds * 1000f)).coerceIn(0f, 1f)
 
     override fun onDraw(canvas: Canvas) {
-        val radius = width / 2f
-        box.set(0f, 0f, width.toFloat(), height.toFloat())
+        val w = width.toFloat()
+        val h = height.toFloat()
+        shapePath.reset()
+        box.set(0f, 0f, w, h)
+        when (config.shape) {
+            ZoneShape.CIRCLE, ZoneShape.OVAL -> shapePath.addOval(box, Path.Direction.CW)
+            ZoneShape.PILL -> shapePath.addRoundRect(box, minOf(w, h) / 2f, minOf(w, h) / 2f, Path.Direction.CW)
+            ZoneShape.ROUNDED -> shapePath.addRoundRect(box, 8 * density, 8 * density, Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(shapePath)
         // Nền: xám trung tính để thấy được trên cả hình nền sáng lẫn tối
         paint.color = GRAY
-        paint.alpha = (config.alphaPercent * 255 / 100)
-        canvas.drawRoundRect(box, radius, radius, paint)
+        paint.alpha = config.alphaPercent * 255 / 100
+        canvas.drawRect(box, paint)
         val p = progress()
         if (p > 0f) {
-            // Tiến trình dâng từ dưới lên, đủ thời gian là đầy dải
-            box.set(0f, height * (1 - p), width.toFloat(), height.toFloat())
+            // Tiến trình dâng từ dưới lên, đủ thời gian là đầy hình
             paint.color = ACCENT
             paint.alpha = 220
-            canvas.drawRoundRect(box, radius, radius, paint)
+            canvas.drawRect(0f, h * (1 - p), w, h, paint)
         }
+        canvas.restore()
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (!ZoneGeometry.contains(config.shape, width, height, e.x, e.y)) return true
                 downAt = SystemClock.uptimeMillis()
                 downX = e.rawX
                 downY = e.rawY

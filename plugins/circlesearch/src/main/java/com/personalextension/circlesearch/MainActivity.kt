@@ -94,6 +94,11 @@ class MainActivity : ComponentActivity() {
         TriggerZoneService.refresh()
     }
 
+    /** CTS-UC02/BR-2: kéo thả vùng trên màn hình thật */
+    internal fun editZone() {
+        startActivity(Intent(this, EditZoneActivity::class.java))
+    }
+
     internal fun openOverlaySettings() {
         try {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -141,7 +146,8 @@ private fun CircleScreen(a: MainActivity) {
     val running = TriggerZoneService.running
     val lens = ShareTargets.unavailableReason(a, ShareTargets.GOOGLE, "app Google")
     val gemini = ShareTargets.unavailableReason(a, ShareTargets.GEMINI, "Gemini")
-    var zone by remember { mutableStateOf(settings.zone) }
+    // Đọc lại mỗi lần quay về màn: vừa lưu ở màn đặt vùng
+    var zone by remember(a.tick.intValue) { mutableStateOf(settings.zone) }
     val ok = Color(0xFF2E7D32)
     val off = MaterialTheme.colorScheme.outline
 
@@ -179,26 +185,41 @@ private fun CircleScreen(a: MainActivity) {
             }
         }
 
-        SectionCard("Vị trí và cách giữ") {
-            Text("Mép màn hình")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = !zone.rightEdge, onClick = { zone = zone.copy(rightEdge = false); a.saveZone(zone) })
-                Text("Trái")
-                RadioButton(selected = zone.rightEdge, onClick = { zone = zone.copy(rightEdge = true); a.saveZone(zone) })
-                Text("Phải")
+        SectionCard("Hình, vị trí và cách giữ") {
+            Button(onClick = { a.editZone() }, Modifier.fillMaxWidth()) { Text("Đặt vùng trên màn hình") }
+            Text(
+                "Kéo vùng tới chỗ muốn đặt, kéo nút tròn ở góc để đổi cỡ; có nút đặt nhanh Quanh camera.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text("Hình")
+            for (pair in ZoneShape.values().toList().chunked(2)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    for (shape in pair) {
+                        RadioButton(selected = zone.shape == shape, onClick = { zone = zone.copy(shape = shape).clamped(); a.saveZone(zone) })
+                        Text(shape.label, Modifier.weight(1f))
+                    }
+                }
             }
-            LabeledSlider("Vị trí dọc (tâm vùng)", "${zone.centerPercent}% chiều cao", zone.centerPercent, 0, 100, 0,
-                { zone = zone.copy(centerPercent = it) }, { a.saveZone(zone) })
-            LabeledSlider("Chiều cao", "${zone.heightDp} dp", zone.heightDp, ZoneConfig.MIN_HEIGHT_DP, ZoneConfig.MAX_HEIGHT_DP, 23,
-                { zone = zone.copy(heightDp = it) }, { a.saveZone(zone) })
-            LabeledSlider("Chiều rộng", "${zone.widthDp} dp", zone.widthDp, ZoneConfig.MIN_WIDTH_DP, ZoneConfig.MAX_WIDTH_DP, 17,
-                { zone = zone.copy(widthDp = it) }, { a.saveZone(zone) })
-            LabeledSlider("Độ hiện", "${zone.alphaPercent}%", zone.alphaPercent, 0, ZoneConfig.MAX_ALPHA, 11,
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { zone = zone.copy(centerX = 0); a.saveZone(zone) }) { Text("Sát mép trái") }
+                OutlinedButton(onClick = { zone = zone.copy(centerX = ZoneConfig.SCALE); a.saveZone(zone) }) { Text("Sát mép phải") }
+            }
+            LabeledSlider("Chiều rộng", "${zone.widthDp} dp", zone.widthDp, ZoneConfig.MIN_SIZE_DP, ZoneConfig.MAX_WIDTH_DP, 0,
+                { zone = zone.copy(widthDp = it).clamped() }, { a.saveZone(zone) })
+            if (zone.shape == ZoneShape.CIRCLE) {
+                Text("Hình tròn: chiều cao bằng chiều rộng.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                LabeledSlider("Chiều cao", "${zone.heightDp} dp", zone.heightDp, ZoneConfig.MIN_SIZE_DP, ZoneConfig.MAX_HEIGHT_DP, 0,
+                    { zone = zone.copy(heightDp = it) }, { a.saveZone(zone) })
+            }
+            LabeledSlider("Độ hiện", "${zone.alphaPercent}%", zone.alphaPercent, 0, ZoneConfig.MAX_ALPHA, 19,
                 { zone = zone.copy(alphaPercent = it) }, { a.saveZone(zone) })
             LabeledSlider("Giữ trong", "${zone.holdSeconds} giây", zone.holdSeconds, ZoneConfig.MIN_HOLD, ZoneConfig.MAX_HOLD, 3,
                 { zone = zone.copy(holdSeconds = it) }, { a.saveZone(zone) })
             Text(
-                "Chạm vào vùng không tới app bên dưới, nên để vùng hẹp ở chỗ ít dùng. Nếu vùng ở mép làm khó vuốt Quay lại, dời vùng lên cao hoặc thu hẹp lại.",
+                "Chạm vào vùng (cả góc ngoài hình tròn, bầu dục) không tới app bên dưới, nên để vùng ở chỗ ít dùng. " +
+                    "Vùng chồng lên thanh trạng thái (vd quanh camera) có thể không nhận chạm, trừ khi app đang mở toàn màn hình.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

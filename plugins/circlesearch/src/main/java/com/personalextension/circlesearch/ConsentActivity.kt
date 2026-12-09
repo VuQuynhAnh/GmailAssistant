@@ -18,7 +18,13 @@ class ConsentActivity : ComponentActivity() {
     private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val data = r.data
         if (r.resultCode == Activity.RESULT_OK && data != null) {
-            CaptureService.start(this, r.resultCode, data)
+            try {
+                CaptureService.start(this, r.resultCode, data)
+            } catch (e: Exception) {
+                // Android không cho khởi động dịch vụ chụp: báo lý do thay vì để app bị đóng
+                Toast.makeText(this, "Không chụp được màn hình: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+                TriggerZoneService.setHidden(false)
+            }
         } else {
             // Từ chối: không làm gì thêm, trả lại vùng kích hoạt
             TriggerZoneService.setHidden(false)

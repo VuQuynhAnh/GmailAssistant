@@ -37,6 +37,13 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Màn đặt vùng kích hoạt: trong suốt để thấy màn hình thật và lỗ camera phía sau -->
+        <activity
+            android:name=".EditZoneActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
+
         <!-- Màn khoanh: toàn màn hình, task riêng; không dựng lại khi xoay để giữ nét khoanh -->
         <activity
             android:name=".SelectActivity"
@@ -55,11 +62,12 @@
                 android:value="Giữ một vùng chạm nhỏ trên màn hình do người dùng bật, để mở tính năng khoanh tìm" />
         </service>
 
-        <!-- Chỉ chạy trong lúc chụp một khung hình -->
+        <!-- Chỉ chạy trong lúc chụp một khung hình. shortService chỉ dùng để dừng êm khi Android từ chối
+             chụp (dừng trước khi chạy nổi là Android đóng cả app) -->
         <service
             android:name=".CaptureService"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection|shortService" />
 
         <service
             android:name=".CaptureTileService"

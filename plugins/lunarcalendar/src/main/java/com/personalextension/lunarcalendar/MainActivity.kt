@@ -27,6 +27,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.NumberPicker
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Calendar
@@ -662,9 +663,36 @@ class MainActivity : Activity() {
         widget.addView(text("Lịch tháng 4x4, hoặc ô ngày 1x1 hiện thứ, ngày dương và ngày âm hôm nay. Chạy không cần mạng.", 12f, c.muted), topMargin(2))
         widget.addView(button(getString(R.string.lunar_pin_month), filled = false) { pinWidget(MonthWidgetProvider::class.java) }, topMargin(12))
         widget.addView(button(getString(R.string.lunar_pin_day), filled = false) { pinWidget(DayWidgetProvider::class.java) }, topMargin(8))
+        if (DayWidgetProvider.canResizeTile) addTileSize(widget)
         col.addView(widget, topMargin(12))
 
         return scroll(col)
+    }
+
+    /** CAL-UC03/BR-6: thanh chỉnh cỡ ô ngày cho khớp icon trên máy; kéo là thấy ô trên màn hình chính đổi ngay */
+    private fun addTileSize(widget: LinearLayout) {
+        val current = DayWidgetProvider.tileSizeDp(this)
+        val label = text("Cỡ ô ngày: $current dp", 14f, c.ink)
+        widget.addView(label, topMargin(16))
+        widget.addView(text("Chỉnh cho bằng icon app trên màn hình chính (icon ColorOS đổi theo cài đặt lưới).", 12f, c.muted), topMargin(2))
+        val bar = SeekBar(this).apply {
+            max = DayText.TILE_MAX_DP - DayText.TILE_MIN_DP
+            progress = current - DayText.TILE_MIN_DP
+            minimumHeight = dp(48)
+            progressTintList = ColorStateList.valueOf(c.gold)
+            thumbTintList = ColorStateList.valueOf(c.gold)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, value: Int, fromUser: Boolean) {
+                    label.text = "Cỡ ô ngày: ${value + DayText.TILE_MIN_DP} dp"
+                    if (fromUser) DayWidgetProvider.saveTileSize(this@MainActivity, value + DayText.TILE_MIN_DP)
+                }
+
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        widget.addView(bar, topMargin(4))
     }
 
     private fun pinWidget(provider: Class<*>) {

@@ -30,11 +30,10 @@ object CircleNotify {
             context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val edge = if (config.rightEdge) "phải" else "trái"
         return Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.circle_ic_notify)
             .setContentTitle("Khoanh tìm đang sẵn sàng")
-            .setContentText("Giữ vùng ở mép $edge ${config.holdSeconds} giây để khoanh tìm")
+            .setContentText("Giữ vùng kích hoạt ${config.holdSeconds} giây để khoanh tìm")
             .setContentIntent(open)
             .setOngoing(true)
             .build()

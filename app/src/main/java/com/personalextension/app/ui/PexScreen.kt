@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.personalextension.app.MainActivity
@@ -168,6 +169,7 @@ private fun SettingsTab(a: MainActivity) {
             InfoRow("Đang dùng", Updater.installedVersionName(a))
             UpdateBlock(a, a.update.value)
         }
+        a.lastCrash()?.let { crash -> CrashCard(a, crash) }
         SectionCard("Giới thiệu") {
             Text("Personal Extension (PEX)", fontWeight = FontWeight.Medium)
             Text(
@@ -175,6 +177,27 @@ private fun SettingsTab(a: MainActivity) {
                     "cài đặt của từng tiện ích nằm trong màn hình của nó.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/** APP-UC02: lỗi lần app bị đóng gần nhất, để chép gửi người sửa (máy dev không đọc được log điện thoại). */
+@Composable
+private fun CrashCard(a: MainActivity, crash: String) {
+    SectionCard("Lỗi gần nhất") {
+        Text(
+            "App bị đóng vì lỗi. Bấm Chép rồi dán gửi người sửa app; chỉ có vị trí lỗi trong code, không có thư hay tài khoản.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            crash.lineSequence().take(12).joinToString("\n"),
+            style = MaterialTheme.typography.bodySmall,
+            fontFamily = FontFamily.Monospace,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { a.copyCrash() }) { Text("Chép") }
+            OutlinedButton(onClick = { a.clearCrash() }) { Text("Xoá") }
         }
     }
 }

@@ -73,6 +73,22 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { snackbar.showSnackbar(message) }
     }
 
+    // ---------- Lỗi gần nhất (APP-UC02) ----------
+
+    internal fun lastCrash(): String? = CrashLog.read(this)
+
+    internal fun copyCrash() {
+        val text = CrashLog.read(this) ?: return
+        getSystemService(android.content.ClipboardManager::class.java)
+            ?.setPrimaryClip(android.content.ClipData.newPlainText("Lỗi Personal Extension", text))
+        say("Đã chép lỗi, dán gửi người sửa app")
+    }
+
+    internal fun clearCrash() {
+        CrashLog.clear(this)
+        refresh()
+    }
+
     // ---------- Tiện ích (PLG-UC01) ----------
 
     internal fun isEnabled(plugin: Plugin) = PluginSwitch.isEnabled(this, plugin.id)

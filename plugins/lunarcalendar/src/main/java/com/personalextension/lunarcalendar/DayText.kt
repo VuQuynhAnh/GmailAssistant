@@ -61,7 +61,23 @@ object DayText {
             lunarRed = lunar.day == 1 || lunar.day == 15,
         )
     }
+
+    const val TILE_MIN_DP = 40
+    const val TILE_MAX_DP = 72
+    const val TILE_DEFAULT_DP = 56
+
+    /**
+     * CAL-UC03/BR-6: cỡ ô ngày người dùng chỉnh cho khớp icon trên máy (launcher không cho widget biết cỡ icon).
+     * Gáy thứ và dòng ngày âm co giãn theo tỉ lệ ô gốc 56dp (15dp và 12dp), phần còn lại cho số ngày dương.
+     */
+    fun tileLayout(sizeDp: Int): TileLayout {
+        val s = sizeDp.coerceIn(TILE_MIN_DP, TILE_MAX_DP)
+        return TileLayout(s, Math.round(s * 15f / TILE_DEFAULT_DP), Math.round(s * 12f / TILE_DEFAULT_DP))
+    }
 }
+
+/** Cỡ ô ngày và chiều cao gáy thứ, dòng ngày âm (dp) */
+data class TileLayout(val sizeDp: Int, val headerDp: Int, val lunarDp: Int)
 
 /**
  * Đổi ngày âm ↔ dương ở tab Tiện ích (CAL-UC01/BR-5). Lịch âm chỉ đúng trong 1900–2100; ngày dương

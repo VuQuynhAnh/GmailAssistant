@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.util.TypedValue
 import android.widget.RemoteViews
 
 /**
@@ -34,6 +36,21 @@ class DayWidgetProvider : AppWidgetProvider() {
         private const val MUTED_DARK = 0xFFA8A29E.toInt()
         private const val RED_DARK = 0xFFF87171.toInt()
 
+        private const val KEY_TILE_DP = "day_tile_dp"
+
+        /** Cỡ ô ngày đã chỉnh (CAL-UC03/BR-6); cùng kho với giao diện sáng/tối của Lịch âm */
+        fun tileSizeDp(ctx: Context): Int =
+            DayText.tileLayout(ctx.getSharedPreferences(LunarPlugin.ID, Context.MODE_PRIVATE).getInt(KEY_TILE_DP, DayText.TILE_DEFAULT_DP)).sizeDp
+
+        fun saveTileSize(ctx: Context, sizeDp: Int) {
+            ctx.getSharedPreferences(LunarPlugin.ID, Context.MODE_PRIVATE).edit()
+                .putInt(KEY_TILE_DP, DayText.tileLayout(sizeDp).sizeDp).apply()
+            renderAll(ctx)
+        }
+
+        /** Đổi cỡ ô trong widget cần Android 12+; máy cũ hơn giữ cỡ gốc 56dp của layout */
+        val canResizeTile: Boolean get() = Build.VERSION.SDK_INT >= 31
+
         fun ids(ctx: Context): IntArray =
             AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, DayWidgetProvider::class.java))
 
@@ -55,6 +72,14 @@ class DayWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.day_solar, if (tile.dayRed) red else if (dark) INK_DARK else INK_LIGHT)
             views.setTextViewText(R.id.day_lunar, tile.lunar)
             views.setTextColor(R.id.day_lunar, if (tile.lunarRed) red else if (dark) MUTED_DARK else MUTED_LIGHT)
+            if (Build.VERSION.SDK_INT >= 31) {
+                val size = DayText.tileLayout(tileSizeDp(ctx))
+                val dip = TypedValue.COMPLEX_UNIT_DIP
+                views.setViewLayoutWidth(R.id.day_tile, size.sizeDp.toFloat(), dip)
+                views.setViewLayoutHeight(R.id.day_tile, size.sizeDp.toFloat(), dip)
+                views.setViewLayoutHeight(R.id.day_weekday, size.headerDp.toFloat(), dip)
+                views.setViewLayoutHeight(R.id.day_lunar, size.lunarDp.toFloat(), dip)
+            }
             views.setOnClickPendingIntent(R.id.day_root, openIntent(ctx, id))
             manager.updateAppWidget(id, views)
         }

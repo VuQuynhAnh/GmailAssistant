@@ -42,7 +42,15 @@ class CaptureService : Service() {
                 startForeground(CircleNotify.CAPTURE_ID, CircleNotify.capture(this))
             }
         } catch (e: Exception) {
-            fail("Không chụp được màn hình (${e.javaClass.simpleName})")
+            // Dịch vụ đã hứa chạy nổi (startForegroundService) mà dừng trước khi chạy nổi là Android đóng cả app:
+            // chạy nổi loại ngắn (không cần quyền) rồi mới dừng, và báo đúng lý do Android từ chối (CTS-UC01/BR-5)
+            if (Build.VERSION.SDK_INT >= 34) {
+                try {
+                    startForeground(CircleNotify.CAPTURE_ID, CircleNotify.capture(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE)
+                } catch (_: Exception) {
+                }
+            }
+            fail("Android không cho chụp màn hình: ${reason(e)}")
             return START_NOT_STICKY
         }
         val code = intent?.getIntExtra(EXTRA_CODE, 0) ?: 0
@@ -54,7 +62,8 @@ class CaptureService : Service() {
         val mp = try {
             getSystemService(MediaProjectionManager::class.java)?.getMediaProjection(code, data)
         } catch (e: Exception) {
-            null
+            fail("Không chụp được màn hình: ${reason(e)}")
+            return START_NOT_STICKY
         }
         if (mp == null) {
             fail("Không chụp được màn hình")
@@ -103,7 +112,7 @@ class CaptureService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, handler,
             )
         } catch (e: Exception) {
-            fail("Không chụp được màn hình (${e.javaClass.simpleName})")
+            fail("Không chụp được màn hình: ${reason(e)}")
             return
         }
         // Đợi hộp thoại đồng ý tắt hẳn rồi mới lấy khung hình, không thì ảnh còn dính hộp thoại
@@ -162,6 +171,10 @@ class CaptureService : Service() {
         }
         return CropMath.isBlank(samples)
     }
+
+    /** Tên lỗi kèm câu của Android, đủ để biết vì sao bị từ chối khi người dùng chụp lại màn báo */
+    private fun reason(e: Exception): String =
+        e.javaClass.simpleName + (e.message?.take(160)?.let { " ($it)" } ?: "")
 
     private fun fail(message: String) {
         done = true

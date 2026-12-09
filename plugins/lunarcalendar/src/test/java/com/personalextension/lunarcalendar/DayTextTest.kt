@@ -81,4 +81,13 @@ class DayTextTest {
         assertEquals(true, DayText.tile(jd(23, 11, 2026)).lunarRed)
         assertEquals(false, DayText.tile(jd(23, 11, 2026)).dayRed)
     }
+
+    // SC: CAL-UC03-SC4
+    @Test
+    fun coONgay_coGianTheoTiLe_vaKepTrongKhoang() {
+        assertEquals(TileLayout(56, 15, 12), DayText.tileLayout(56))
+        assertEquals(TileLayout(40, 11, 9), DayText.tileLayout(40))
+        assertEquals(TileLayout(72, 19, 15), DayText.tileLayout(100))
+        assertEquals(TileLayout(40, 11, 9), DayText.tileLayout(10))
+    }
 }
