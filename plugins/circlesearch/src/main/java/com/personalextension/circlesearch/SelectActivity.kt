@@ -42,7 +42,6 @@ class SelectActivity : Activity() {
             return
         }
         screen = bitmap
-        goFullScreen()
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val view = CircleView(this, bitmap) { box, drew -> onCircled(box, drew) }
@@ -61,6 +60,8 @@ class SelectActivity : Activity() {
             bottomMargin = dp(32)
         })
         setContentView(root)
+        // Sau setContentView: trước đó cửa sổ chưa có DecorView, window.insetsController ném NullPointerException trên ColorOS
+        goFullScreen()
     }
 
     override fun onDestroy() {

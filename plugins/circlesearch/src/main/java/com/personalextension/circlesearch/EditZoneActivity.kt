@@ -41,7 +41,6 @@ class EditZoneActivity : Activity() {
         super.onCreate(savedInstanceState)
         config = CircleSettings(this).zone
         TriggerZoneService.setHidden(true, autoShowLater = false)
-        goFullScreen()
 
         val root = FrameLayout(this).apply { setBackgroundColor(0x66000000) }
         editor = ZoneEditorView(this, config.shape) { onEdited() }
@@ -90,6 +89,8 @@ class EditZoneActivity : Activity() {
             bottomMargin = dp(40)
         })
         setContentView(root)
+        // Sau setContentView: trước đó cửa sổ chưa có DecorView, window.insetsController ném NullPointerException trên ColorOS
+        goFullScreen()
         markShape()
         // Đợi màn đo xong mới biết vị trí của nó trên màn hình
         editor.post { editor.setScreenRect(screenRect(ZoneGeometry.place(config, screenW(), screenH(), density()))) }
