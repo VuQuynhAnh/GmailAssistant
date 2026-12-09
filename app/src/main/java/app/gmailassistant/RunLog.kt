@@ -68,9 +68,12 @@ object RunLog {
         }
     }
 
-    /** Lần kiểm do lịch chạy; bỏ lần bấm "Kiểm ngay" vì nó làm khoảng cách đo được ngắn đi giả tạo. */
+    /** Lần kiểm do người dùng bấm (trong app hoặc trên tiện ích): làm khoảng cách đo được ngắn đi giả tạo. */
+    val USER_TRIGGERS = setOf("manual", "widget")
+
+    /** Lần kiểm do lịch chạy, để đo chu kỳ thực tế (NTF-UC02/BR-6). */
     fun runPoints(rows: List<Map<String, String>>): List<RunPoint> = rows
-        .filter { it["event"] == "run" && it["trigger"] != "manual" }
+        .filter { it["event"] == "run" && it["trigger"] !in USER_TRIGGERS }
         .mapNotNull { r ->
             val ts = r["ts"]?.toLongOrNull() ?: return@mapNotNull null
             val idle = when {

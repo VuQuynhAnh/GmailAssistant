@@ -58,6 +58,22 @@ class Prefs(context: Context) {
 
     fun setNeedsReauth(email: String, v: Boolean) = sp.edit().putBoolean("reauth_$email", v).apply()
 
+    /** Tóm tắt lần kiểm gần nhất cho tab Tổng quan và tiện ích (NTF-UC02); `null` khi chưa kiểm lần nào. */
+    var lastSummary: RunSummary?
+        get() = RunSummary.parse(sp.getString("last_summary", null))
+        set(v) = sp.edit().putString("last_summary", v?.serialize()).apply()
+
+    /**
+     * Token GitHub chỉ đọc để tải bản cập nhật (APP-UC01), lưu dạng đã mã hoá bằng khoá trong Android Keystore.
+     * Không giải mã được (vd khoá bị xoá) thì coi như chưa có token.
+     */
+    var githubToken: String?
+        get() = sp.getString("github_token", null)?.let { SecretStore.decrypt(it) }
+        set(v) = sp.edit().putString("github_token", v?.let { SecretStore.encrypt(it) }).apply()
+
+    /** Có token đã lưu hay không, không cần giải mã (để vẽ màn hình). */
+    val hasGithubToken: Boolean get() = sp.getString("github_token", null) != null
+
     fun loadSeen(): SeenIds = SeenIds.parse(sp.getString("seen", null))
 
     /** Ghi đồng bộ (commit) trước khi phát thông báo: app bị giết ngay sau đó cũng không báo lại (BR-7). */

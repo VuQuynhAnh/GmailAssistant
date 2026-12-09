@@ -1,0 +1,82 @@
+package app.gmailassistant
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+
+class RunSummaryTest {
+    private val zone = ZoneOffset.ofHours(7)
+    private fun at(h: Int, m: Int) = LocalDateTime.of(2026, 12, 9, h, m).toInstant(zone).toEpochMilli()
+
+    @Test
+    fun `lưu rồi đọc lại tóm tắt lần kiểm`() {
+        val s = RunSummary(
+            at(10, 2), "alarm",
+            listOf(AccountOutcome("a@example.com", "ok", 2, 1), AccountOutcome("b@example.com", "auth_ui")),
+        )
+        assertEquals(s, RunSummary.parse(s.serialize()))
+        assertEquals(1, s.notified)
+        assertEquals(2, s.newCount)
+        assertTrue(s.hasProblem)
+        assertEquals("auth_ui", s.outcomeOf("b@example.com")?.code)
+    }
+
+    @Test
+    fun `dữ liệu hỏng hoặc trống thì coi như chưa có lần kiểm`() {
+        assertNull(RunSummary.parse(null))
+        assertNull(RunSummary.parse(""))
+        assertNull(RunSummary.parse("abc\talarm"))
+        assertEquals(0, RunSummary.parse("5\talarm\nhỏng")!!.accounts.size)
+    }
+
+    @Test
+    fun `kết quả từng tài khoản bằng lời`() {
+        // SC: NTF-UC02-SC1
+        assertEquals("Ổn · 1 thư đã báo", ResultText.accountLine(AccountOutcome("a", "ok", 1, 1)))
+        assertEquals("Ổn · 3 thư mới, đã báo 1", ResultText.accountLine(AccountOutcome("a", "ok", 3, 1)))
+        assertEquals("Ổn", ResultText.accountLine(AccountOutcome("a", "ok")))
+        assertEquals("Cần cấp lại quyền", ResultText.accountLine(AccountOutcome("b", "auth_ui")))
+        assertEquals("Không có mạng", ResultText.describe("no_net"))
+        assertTrue(ResultText.describe("http_503").contains("Google"))
+        assertTrue(ResultText.describe("http_403").contains("403"))
+        assertTrue(ResultText.describe("err_IllegalStateException").contains("IllegalStateException"))
+    }
+
+    @Test
+    fun `lần đầu lấy mốc, đồng bộ lại, bỏ qua vì hết giờ không phải lỗi`() {
+        listOf("ok", "init", "resync", "skip_time").forEach { assertFalse(it, ResultText.isProblem(it)) }
+        listOf("auth_ui", "auth_no_token", "http_401", "no_net", "io_SocketTimeoutException", "err_X")
+            .forEach { assertTrue(it, ResultText.isProblem(it)) }
+    }
+
+    @Test
+    fun `thời gian tương đối`() {
+        val now = at(10, 30)
+        assertEquals("vừa xong", ResultText.ago(now, now - 20_000))
+        assertEquals("5 phút trước", ResultText.ago(now, at(10, 25)))
+        assertEquals("2 giờ trước", ResultText.ago(now, at(8, 30)))
+        assertEquals("1 ngày trước", ResultText.ago(now, now - 25 * 3_600_000L))
+    }
+
+    @Test
+    fun `tiêu đề tiện ích theo trạng thái`() {
+        // SC: NTF-UC02-SC3
+        assertEquals("Đang kiểm…", ResultText.widgetTitle(enabled = true, hasAccounts = true, problem = true, checking = true))
+        assertEquals("Đã tắt theo dõi", ResultText.widgetTitle(enabled = false, hasAccounts = true, problem = false, checking = false))
+        assertEquals("Chưa có tài khoản", ResultText.widgetTitle(enabled = true, hasAccounts = false, problem = false, checking = false))
+        assertEquals("Có tài khoản cần xử lý", ResultText.widgetTitle(enabled = true, hasAccounts = true, problem = true, checking = false))
+        assertEquals("Đang theo dõi", ResultText.widgetTitle(enabled = true, hasAccounts = true, problem = false, checking = false))
+    }
+
+    @Test
+    fun `dòng chi tiết tiện ích`() {
+        // SC: NTF-UC02-SC3
+        assertEquals("Kiểm 10:04 · báo 2 thư · tiếp 10:06", ResultText.widgetDetail(at(10, 4), 2, at(10, 6), zone))
+        assertEquals("Kiểm 10:04", ResultText.widgetDetail(at(10, 4), 0, 0, zone))
+        assertEquals("Chưa kiểm lần nào", ResultText.widgetDetail(0, 0, 0, zone))
+    }
+}

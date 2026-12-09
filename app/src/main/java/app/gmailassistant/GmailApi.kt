@@ -15,7 +15,15 @@ class GmailApi(private val http: OkHttpClient) {
 
     data class Profile(val email: String, val historyId: String)
     data class History(val messageIds: List<String>, val historyId: String)
-    data class Meta(val id: String, val labelIds: List<String>, val internalDate: Long, val from: String?, val subject: String?)
+    /** [snippet]: vài chục ký tự đầu thư Gmail trả kèm dạng metadata, chỉ để hiện trên thông báo (NTF-UC01/BR-5). */
+    data class Meta(
+        val id: String,
+        val labelIds: List<String>,
+        val internalDate: Long,
+        val from: String?,
+        val subject: String?,
+        val snippet: String?,
+    )
 
     private val base = "https://gmail.googleapis.com/gmail/v1/users/me".toHttpUrl()
 
@@ -57,13 +65,13 @@ class GmailApi(private val http: OkHttpClient) {
         return History(ids.distinct(), latest)
     }
 
-    /** Chỉ lấy nhãn, thời điểm nhận, người gửi và tiêu đề. */
+    /** Chỉ lấy nhãn, thời điểm nhận, người gửi, tiêu đề và đoạn trích; không tải nội dung thư. */
     fun meta(token: String, id: String): Meta {
         val url = base.newBuilder().addPathSegment("messages").addPathSegment(id)
             .addQueryParameter("format", "metadata")
             .addQueryParameter("metadataHeaders", "From")
             .addQueryParameter("metadataHeaders", "Subject")
-            .addQueryParameter("fields", "id,labelIds,internalDate,payload/headers")
+            .addQueryParameter("fields", "id,labelIds,internalDate,snippet,payload/headers")
             .build()
         val json = get(url, token)
         val labels = json.optJSONArray("labelIds")
@@ -80,7 +88,14 @@ class GmailApi(private val http: OkHttpClient) {
                 }
             }
         }
-        return Meta(json.getString("id"), labelIds, json.optString("internalDate", "0").toLongOrNull() ?: 0, from, subject)
+        return Meta(
+            json.getString("id"),
+            labelIds,
+            json.optString("internalDate", "0").toLongOrNull() ?: 0,
+            from,
+            subject,
+            json.optString("snippet").takeIf { it.isNotBlank() },
+        )
     }
 
     private fun get(url: HttpUrl, token: String): JSONObject {

@@ -53,6 +53,7 @@ object CheckRunner {
         val seen = prefs.loadSeen()
 
         val results = mutableListOf<String>()
+        val outcomes = mutableListOf<AccountOutcome>()
         var newCount = 0
         var notified = 0
         var maxLatency = -1L
@@ -60,6 +61,7 @@ object CheckRunner {
             val tag = "a${i + 1}"
             if (System.currentTimeMillis() - start > TIME_BUDGET_MS) {
                 results.add("$tag:skip_time")
+                outcomes.add(AccountOutcome(email, "skip_time"))
                 return@forEachIndexed
             }
             val r = try {
@@ -73,6 +75,7 @@ object CheckRunner {
                 AccountResult("err_${e.javaClass.simpleName}")
             }
             results.add("$tag:${r.code}")
+            outcomes.add(AccountOutcome(email, r.code, r.newCount, r.notified))
             newCount += r.newCount
             notified += r.notified
             maxLatency = maxOf(maxLatency, r.maxLatencySec)
@@ -81,6 +84,7 @@ object CheckRunner {
         val uid = Process.myUid()
         val last = prefs.lastRunAt
         prefs.lastRunAt = start
+        prefs.lastSummary = RunSummary(start, trigger, outcomes)
         RunLog.write(
             context,
             mapOf(
@@ -109,6 +113,7 @@ object CheckRunner {
                 "duration_ms" to System.currentTimeMillis() - start,
             ),
         )
+        StatusWidget.update(context)
     }
 
     private suspend fun checkAccount(context: Context, api: GmailApi, prefs: Prefs, seen: SeenIds, email: String): AccountResult {
@@ -161,7 +166,7 @@ object CheckRunner {
             // Ghi "đã báo" trước rồi mới phát: app bị giết giữa chừng thì thà sót một thông báo còn hơn báo lặp (BR-7)
             if (!seen.add(key)) continue
             prefs.saveSeen(seen)
-            if (Notifier.mail(context, email, id, meta.from, meta.subject)) {
+            if (Notifier.mail(context, email, meta)) {
                 notified++
                 if (meta.internalDate > 0) {
                     maxLatency = maxOf(maxLatency, (System.currentTimeMillis() - meta.internalDate) / 1000)

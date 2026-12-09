@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- App cá nhân, không lên Play Store: được xin bỏ tối ưu pin để có mạng khi Doze -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Cập nhật trong app: cài đè bản mới tải từ GitHub Releases (người dùng cho phép một lần) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 12+: khi chính app là bên cài bản đang chạy, hệ thống có thể cài bản kế tiếp không cần hỏi lại -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!-- Bấm thông báo mở app Gmail: Android 11+ cần khai báo gói muốn tìm -->
     <queries>
@@ -37,6 +41,23 @@
         <receiver
             android:name=".CheckReceiver"
             android:exported="false" />
+
+        <!-- Kết quả cài bản cập nhật: mở màn xác nhận của hệ thống hoặc ghi lỗi -->
+        <receiver
+            android:name=".InstallReceiver"
+            android:exported="false" />
+
+        <!-- Tiện ích màn hình chính -->
+        <receiver
+            android:name=".StatusWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_status_info" />
+        </receiver>
 
         <receiver
             android:name=".RecoveryReceiver"

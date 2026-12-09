@@ -2,6 +2,8 @@ package app.gmailassistant
 
 import android.Manifest
 import android.accounts.AccountManager
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -10,69 +12,71 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
+import app.gmailassistant.ui.AppScreen
+import app.gmailassistant.ui.AppTheme
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import java.time.Instant
+import java.io.IOException
 import java.time.LocalTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
-/** Một màn hình của PoC: bật/tắt, chọn chế độ đo, tài khoản, trạng thái quyền, số đo, xuất nhật ký. */
+/** Trạng thái nút cập nhật trong tab Thiết lập (APP-UC01). */
+sealed class UpdateUi {
+    data object Idle : UpdateUi()
+    data object Checking : UpdateUi()
+    data class UpToDate(val tag: String) : UpdateUi()
+    data class Available(val release: Updater.Release) : UpdateUi()
+    data class Downloading(val percent: Int) : UpdateUi()
+    data object Installing : UpdateUi()
+    data class Error(val message: String) : UpdateUi()
+}
+
+/**
+ * Màn hình duy nhất của app, chia tab (giao diện ở gói `ui`). Activity giữ trạng thái màn hình và mọi hành động;
+ * các tab chỉ đọc trạng thái và gọi hành động.
+ */
 class MainActivity : ComponentActivity() {
-    private val status = mutableStateOf("")
-    private val tick = mutableStateOf(0)
+    /** Tăng để vẽ lại phần đọc từ Prefs/hệ thống (quyền, lần kiểm…) sau mỗi hành động và mỗi 5 giây. */
+    internal val tick = mutableIntStateOf(0)
+    internal val authError = mutableStateOf<String?>(null)
+    internal val checking = mutableStateOf(false)
+    internal val update = mutableStateOf<UpdateUi>(UpdateUi.Idle)
+    internal val snackbar = SnackbarHostState()
+
+    /** Tài khoản đang chờ màn đồng ý của Google; giữ qua lúc Activity bị tạo lại khi ColorOS dọn bộ nhớ. */
     private var pendingEmail: String? = null
 
     private val chooseAccount = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val email = r.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
-        if (r.resultCode == RESULT_OK && email != null) authorizeAccount(email) else status.value = "Chưa chọn tài khoản"
+        if (r.resultCode == RESULT_OK && email != null) authorizeAccount(email) else say("Chưa chọn tài khoản")
     }
 
     private val consent = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         val email = pendingEmail ?: return@registerForActivityResult
+        pendingEmail = null
+        // Đọc data cả khi resultCode không OK: mã lỗi thật của Google (vd 10 = sai cấu hình) nằm trong đó (NTF-UC02/BR-3)
         val data = r.data
-        if (r.resultCode != RESULT_OK || data == null) {
-            status.value = "Chưa cấp quyền đọc thư cho $email"
+        if (data == null) {
+            authFailed(email, null)
             return@registerForActivityResult
         }
         try {
             val token = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data).accessToken
-            if (token != null) finishAdd(email, token) else status.value = "Google không trả quyền cho $email"
+            if (token != null) finishAdd(email, token) else authFailed(email, null)
+        } catch (e: ApiException) {
+            authFailed(email, e.statusCode)
         } catch (e: Exception) {
-            status.value = "Lỗi cấp quyền: ${e.javaClass.simpleName}"
+            authError.value = "$email: lỗi ${e.javaClass.simpleName}"
         }
     }
 
@@ -82,19 +86,31 @@ class MainActivity : ComponentActivity() {
         if (uri == null) return@registerForActivityResult
         try {
             contentResolver.openOutputStream(uri)?.use { out -> RunLog.file(this).inputStream().use { it.copyTo(out) } }
-            status.value = "Đã xuất nhật ký"
+            say("Đã xuất nhật ký")
         } catch (e: Exception) {
-            status.value = "Không xuất được: ${e.javaClass.simpleName}"
+            say("Không xuất được: ${e.javaClass.simpleName}")
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme {
-                Surface(Modifier.fillMaxSize()) { Screen() }
+        pendingEmail = savedInstanceState?.getString(KEY_PENDING_EMAIL)
+        enableEdgeToEdge()
+        setContent { AppTheme { AppScreen(this) } }
+        lifecycleScope.launch {
+            Updater.installMessage.collect { m ->
+                if (m != null) {
+                    Updater.installMessage.value = null
+                    update.value = UpdateUi.Idle
+                    say(m)
+                }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_PENDING_EMAIL, pendingEmail)
     }
 
     override fun onResume() {
@@ -102,13 +118,17 @@ class MainActivity : ComponentActivity() {
         refresh()
     }
 
-    private fun refresh() {
-        tick.value++
+    internal fun refresh() {
+        tick.intValue++
     }
 
-    // ---------- Hành động ----------
+    internal fun say(message: String) {
+        lifecycleScope.launch { snackbar.showSnackbar(message) }
+    }
 
-    private fun setEnabled(on: Boolean) {
+    // ---------- Theo dõi ----------
+
+    internal fun setEnabled(on: Boolean) {
         Prefs(this).enabled = on
         RunLog.event(this, if (on) "enabled" else "disabled")
         if (on) {
@@ -119,13 +139,19 @@ class MainActivity : ComponentActivity() {
             DayService.stop(this)
             WatchdogWorker.cancel(this)
         }
+        StatusWidget.update(this)
         refresh()
     }
 
-    private fun setMode(mode: String) {
+    internal fun setMode(mode: String) {
         Prefs(this).mode = mode
         RunLog.event(this, "mode", mode)
         restartSchedule()
+        refresh()
+    }
+
+    internal fun setDayMinutes(minutes: Int) {
+        Prefs(this).dayMinutes = minutes
         refresh()
     }
 
@@ -141,18 +167,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun checkNow() {
-        status.value = "Đang kiểm…"
+    internal fun checkNow() {
+        if (checking.value) return
+        checking.value = true
         lifecycleScope.launch {
             CheckRunner.run(this@MainActivity, "manual")
-            status.value = "Đã kiểm xong"
+            checking.value = false
             refresh()
         }
     }
 
-    private fun authorizeAccount(email: String) {
+    // ---------- Tài khoản ----------
+
+    internal fun addAccount() {
+        authError.value = null
+        chooseAccount.launch(AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null))
+    }
+
+    internal fun authorizeAccount(email: String) {
+        authError.value = null
         pendingEmail = email
-        status.value = "Đang xin quyền đọc thư cho $email…"
         lifecycleScope.launch {
             try {
                 val result = GoogleAuth.authorize(this@MainActivity, email)
@@ -161,13 +195,22 @@ class MainActivity : ComponentActivity() {
                 when {
                     result.hasResolution() && pi != null -> consent.launch(IntentSenderRequest.Builder(pi).build())
                     token != null -> finishAdd(email, token)
-                    else -> status.value = "Google không trả quyền cho $email"
+                    else -> authFailed(email, null)
                 }
+            } catch (e: ApiException) {
+                authFailed(email, e.statusCode)
             } catch (e: Exception) {
-                // Thường gặp: chưa tạo OAuth client Android đúng package + SHA-1 trong Google Cloud
-                status.value = "Lỗi xin quyền: ${e.javaClass.simpleName} ${e.message ?: ""}"
+                authError.value = "$email: lỗi ${e.javaClass.simpleName} ${e.message ?: ""}"
             }
         }
+    }
+
+    /** Lý do kèm cách xử lý; nhật ký chỉ ghi mã, không ghi địa chỉ email. */
+    private fun authFailed(email: String, statusCode: Int?) {
+        pendingEmail = null
+        authError.value = "$email: ${AuthError.message(statusCode)}"
+        RunLog.event(this, "auth_error", "code=${statusCode ?: "none"}")
+        refresh()
     }
 
     private fun finishAdd(email: String, token: String) {
@@ -179,168 +222,157 @@ class MainActivity : ComponentActivity() {
                 prefs.setNeedsReauth(email, false)
                 // Lấy mốc ngay khi thêm: thư có trước lúc thêm tài khoản không được báo (NTF-UC01/BR-8)
                 if (prefs.historyId(email) == null) prefs.setHistoryId(email, profile.historyId)
-                status.value = "Đã thêm $email"
+                authError.value = null
+                say("Đã thêm $email")
+                StatusWidget.update(this@MainActivity)
             } catch (e: GmailApi.HttpError) {
-                status.value = "Gmail API lỗi HTTP ${e.code} (đã bật Gmail API trong Google Cloud chưa?)"
+                authError.value = "$email: Gmail API lỗi HTTP ${e.code}. " +
+                    if (e.code == 403) "Gmail API chưa bật trong Google Cloud (README Bước 3)." else "Thử lại sau."
             } catch (e: Exception) {
-                status.value = "Lỗi: ${e.javaClass.simpleName}"
+                authError.value = "$email: lỗi ${e.javaClass.simpleName}"
             }
             refresh()
         }
+    }
+
+    internal fun removeAccount(email: String) {
+        Prefs(this).removeAccount(email)
+        StatusWidget.update(this)
+        say("Đã xoá $email")
+        refresh()
+    }
+
+    // ---------- Quyền và cài đặt hệ thống ----------
+
+    internal fun ignoringBattery(): Boolean =
+        getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+
+    internal fun requestNotifications() {
+        if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else openNotificationSettings()
+    }
+
+    internal fun requestExactAlarm() {
+        if (Build.VERSION.SDK_INT >= 31) openSettings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+    }
+
+    internal fun requestIgnoreBattery() = openSettings(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+
+    internal fun openAppSettings() = openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+
+    internal fun openNotificationSettings() {
+        try {
+            startActivity(Notifier.channelSettingsIntent(this))
+        } catch (e: Exception) {
+            openAppSettings()
+        }
+    }
+
+    internal fun sendTestNotification() {
+        if (!Notifier.canPost(this)) {
+            requestNotifications()
+            return
+        }
+        Notifier.test(this)
+        say("Đã gửi thông báo thử: kéo thanh thông báo xuống để xem")
     }
 
     private fun openSettings(action: String) {
         try {
             startActivity(Intent(action, Uri.parse("package:$packageName")))
         } catch (e: Exception) {
-            status.value = "Máy không mở được trang cài đặt này"
+            say("Máy không mở được trang cài đặt này")
         }
     }
 
-    // ---------- Giao diện ----------
+    // ---------- Tiện ích màn hình chính ----------
 
-    @Composable
-    private fun Screen() {
-        val t = tick.value
-        LaunchedEffect(Unit) {
-            while (true) {
-                delay(5_000)
-                tick.value++
-            }
-        }
-        val prefs = Prefs(this)
-        val rows = remember(t) { RunLog.rows(this) }
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text("Gmail Assistant · PoC đo chạy nền", style = MaterialTheme.typography.titleLarge)
-            if (status.value.isNotEmpty()) Text(status.value, color = MaterialTheme.colorScheme.primary)
-            Monitoring(prefs)
-            Accounts(prefs)
-            Permissions()
-            Measurements(prefs, rows)
-        }
+    internal fun hasWidget(): Boolean =
+        AppWidgetManager.getInstance(this).getAppWidgetIds(ComponentName(this, StatusWidget::class.java)).isNotEmpty()
+
+    /** Nhờ launcher đặt tiện ích; launcher không hỗ trợ thì hướng dẫn thêm bằng tay. */
+    internal fun pinWidget() {
+        val manager = AppWidgetManager.getInstance(this)
+        val pinned = manager.isRequestPinAppWidgetSupported &&
+            manager.requestPinAppWidget(ComponentName(this, StatusWidget::class.java), null, null)
+        if (!pinned) say("Máy không cho thêm tự động: giữ tay lên chỗ trống ở màn hình chính → Tiện ích → Gmail Assistant")
     }
 
-    @Composable
-    private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                content()
-            }
-        }
+    // ---------- Nhật ký ----------
+
+    internal fun exportLog() = exportCsv.launch("gmailassistant-runlog.csv")
+
+    internal fun clearLog() {
+        RunLog.clear(this)
+        refresh()
     }
 
-    @Composable
-    private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = selected, onClick = onClick)
-            Text(label)
-        }
+    // ---------- Cập nhật app (APP-UC01) ----------
+
+    internal fun saveGithubToken(token: String) {
+        if (token.isBlank()) return
+        Prefs(this).githubToken = token.trim()
+        update.value = UpdateUi.Idle
+        say("Đã lưu token")
+        refresh()
     }
 
-    @Composable
-    private fun Monitoring(prefs: Prefs) = Section("Theo dõi") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Bật theo dõi", Modifier.weight(1f))
-            Switch(checked = prefs.enabled, onCheckedChange = { setEnabled(it) })
-        }
-        Text("Chế độ đo")
-        Choice("A · Báo thức chính xác", prefs.mode == Prefs.MODE_ALARM) { setMode(Prefs.MODE_ALARM) }
-        Choice("B · Dịch vụ nền ban ngày (06:30–22:00)", prefs.mode == Prefs.MODE_DAY_SERVICE) { setMode(Prefs.MODE_DAY_SERVICE) }
-        Text("Chu kỳ mục tiêu ban ngày (ban đêm 22:00–06:30 là 30 phút)")
-        Row {
-            Choice("1 phút", prefs.dayMinutes == 1) { prefs.dayMinutes = 1; refresh() }
-            Choice("2 phút", prefs.dayMinutes == 2) { prefs.dayMinutes = 2; refresh() }
-        }
-        Button(onClick = { checkNow() }) { Text("Kiểm ngay") }
+    internal fun clearGithubToken() {
+        Prefs(this).githubToken = null
+        update.value = UpdateUi.Idle
+        refresh()
     }
 
-    @Composable
-    private fun Accounts(prefs: Prefs) = Section("Tài khoản") {
-        prefs.accounts.forEach { email ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(email)
-                    if (prefs.needsReauth(email)) Text("Cần đăng nhập lại", color = MaterialTheme.colorScheme.error)
+    internal fun checkUpdate() {
+        val token = Prefs(this).githubToken ?: run {
+            update.value = UpdateUi.Error("Chưa có token GitHub: dán token ở trên trước")
+            return
+        }
+        update.value = UpdateUi.Checking
+        lifecycleScope.launch {
+            update.value = try {
+                val release = withContext(Dispatchers.IO) { Updater.latest(token) }
+                if (UpdateVersion.isNewer(release.tag, Updater.installedVersionCode(this@MainActivity))) {
+                    UpdateUi.Available(release)
+                } else {
+                    UpdateUi.UpToDate(release.tag)
                 }
-                TextButton(onClick = { authorizeAccount(email) }) { Text("Cấp lại") }
-                TextButton(onClick = { prefs.removeAccount(email); refresh() }) { Text("Xoá") }
+            } catch (e: Updater.GithubError) {
+                UpdateUi.Error(UpdateVersion.errorMessage(e.code))
+            } catch (e: IOException) {
+                UpdateUi.Error("Không kết nối được GitHub. Kiểm mạng rồi thử lại.")
+            } catch (e: Exception) {
+                UpdateUi.Error("Bản phát hành mới nhất không dùng được (${e.message ?: e.javaClass.simpleName})")
             }
         }
-        Button(onClick = {
-            chooseAccount.launch(
-                AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null),
-            )
-        }) { Text("Thêm tài khoản Gmail") }
     }
 
-    @Composable
-    private fun Permissions() = Section("Quyền hệ thống") {
-        val ignoringBattery = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
-        PermissionRow("Thông báo", Notifier.canPost(this@MainActivity)) {
-            if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    internal fun installUpdate(release: Updater.Release) {
+        // Android bắt người dùng cho phép app cài ứng dụng một lần, trong cài đặt
+        if (!packageManager.canRequestPackageInstalls()) {
+            say("Bật \"Cho phép cài ứng dụng\" cho Gmail Assistant rồi quay lại bấm Cập nhật")
+            openSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+            return
         }
-        PermissionRow("Báo thức chính xác", AlarmScheduler.canExact(this@MainActivity)) {
-            if (Build.VERSION.SDK_INT >= 31) openSettings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-        }
-        PermissionRow("Bỏ tối ưu pin", ignoringBattery) {
-            openSettings(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-        }
-        Text("Nhóm chờ (standby bucket): ${DeviceState.bucketName(DeviceState.capture(this@MainActivity).bucket)}")
-        OutlinedButton(onClick = { openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }) {
-            Text("Mở cài đặt app (chạy nền, tự khởi động của ColorOS)")
-        }
-    }
-
-    @Composable
-    private fun PermissionRow(label: String, granted: Boolean, onGrant: () -> Unit) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("$label: ${if (granted) "đã có" else "CHƯA CÓ"}", Modifier.weight(1f))
-            if (!granted) TextButton(onClick = onGrant) { Text("Cấp") }
+        val token = Prefs(this).githubToken ?: return
+        update.value = UpdateUi.Downloading(0)
+        lifecycleScope.launch {
+            try {
+                val apk = withContext(Dispatchers.IO) {
+                    Updater.download(this@MainActivity, token, release) { p -> update.value = UpdateUi.Downloading(p) }
+                }
+                RunLog.event(this@MainActivity, "update_start", "from=${Updater.installedVersionCode(this@MainActivity)} to=${release.tag}")
+                withContext(Dispatchers.IO) { Updater.install(this@MainActivity, apk) }
+                update.value = UpdateUi.Installing
+            } catch (e: Updater.GithubError) {
+                update.value = UpdateUi.Error(UpdateVersion.errorMessage(e.code))
+            } catch (e: Exception) {
+                update.value = UpdateUi.Error("Không tải hoặc cài được: ${e.javaClass.simpleName}")
+            }
         }
     }
 
-    @Composable
-    private fun Measurements(prefs: Prefs, rows: List<Map<String, String>>) = Section("Số đo") {
-        Text("Lần kiểm cuối: ${formatTime(prefs.lastRunAt)}")
-        Text("Báo thức kế tiếp: ${formatTime(prefs.nextAlarmAt)}")
-        Text("Dịch vụ ban ngày: ${if (DayService.running) "đang chạy" else "không chạy"}")
-
-        val runs = rows.filter { it["event"] == "run" }
-        val counts = rows.groupingBy { it["event"] ?: "" }.eachCount()
-        Text("Lần kiểm: ${runs.size} · process chết: ${counts["exit"] ?: 0} · chuỗi đứt: ${counts["chain_broken"] ?: 0}")
-        Text("Bị từ chối dịch vụ nền: ${counts["fgs_denied"] ?: 0} · báo thức không chính xác: ${counts["inexact_alarm"] ?: 0}")
-
-        val traffic = Stats.trafficBytes(runs.mapNotNull { r ->
-            val ts = r["ts"]?.toLongOrNull() ?: return@mapNotNull null
-            val rx = r["rx"]?.toLongOrNull() ?: return@mapNotNull null
-            val tx = r["tx"]?.toLongOrNull() ?: return@mapNotNull null
-            ts to rx + tx
-        })
-        Text("Dữ liệu của app từ đầu nhật ký: ${"%.1f".format(traffic / 1_048_576.0)} MB")
-
-        Text("Khoảng cách giữa hai lần kiểm (giây) · khung/màn hình/Doze", style = MaterialTheme.typography.titleSmall)
-        val stats = Stats.gaps(RunLog.runPoints(rows))
-        if (stats.isEmpty()) Text("Chưa đủ dữ liệu")
-        stats.forEach { s ->
-            Text("${s.group}: ${s.count} lần · trung vị ${s.medianSec} · p90 ${s.p90Sec} · lớn nhất ${s.maxSec}")
-        }
-
-        val exits = rows.filter { it["event"] == "exit" }.takeLast(5)
-        if (exits.isNotEmpty()) {
-            Text("Lý do process chết gần nhất", style = MaterialTheme.typography.titleSmall)
-            exits.forEach { Text("${it["time"]}: ${it["detail"]}") }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { exportCsv.launch("gmailassistant-runlog.csv") }) { Text("Xuất CSV") }
-            OutlinedButton(onClick = { RunLog.clear(this@MainActivity); refresh() }) { Text("Xoá nhật ký") }
-        }
+    private companion object {
+        const val KEY_PENDING_EMAIL = "pending_email"
     }
-
-    private fun formatTime(ms: Long): String =
-        if (ms <= 0) "—" else DateTimeFormatter.ofPattern("HH:mm:ss dd/MM").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(ms))
 }

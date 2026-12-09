@@ -8,8 +8,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 
-/** Báo thức kêu: chạy một lần kiểm (chế độ A), hoặc bật dịch vụ ban ngày (chế độ B). */
+/**
+ * Báo thức kêu: chạy một lần kiểm (chế độ A), hoặc bật dịch vụ ban ngày (chế độ B).
+ * Bấm nút kiểm ngay trên tiện ích cũng tới đây, nhưng chỉ kiểm, không đụng tới lịch.
+ */
 class CheckReceiver : BroadcastReceiver() {
+    companion object {
+        const val TRIGGER_WIDGET = "widget"
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
         val scheduledAt = intent.getLongExtra(AlarmScheduler.EXTRA_AT, 0)
@@ -18,6 +25,17 @@ class CheckReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
+                if (trigger == TRIGGER_WIDGET) {
+                    // Kiểm theo yêu cầu, như "Kiểm ngay" trong app: không đặt lại chuỗi báo thức, không tính vào số đo
+                    StatusWidget.update(app, checking = true)
+                    try {
+                        CheckRunner.run(app, trigger)
+                    } finally {
+                        // Lần kiểm khác đang chạy thì lần này bị bỏ: vẫn phải xoá chữ "Đang kiểm…"
+                        StatusWidget.update(app)
+                    }
+                    return@launch
+                }
                 val prefs = Prefs(app)
                 if (!prefs.enabled) return@launch
                 if (prefs.mode == Prefs.MODE_DAY_SERVICE && CheckWindow.isDay(LocalTime.now())) {
