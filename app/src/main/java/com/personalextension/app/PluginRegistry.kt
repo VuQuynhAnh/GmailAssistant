@@ -3,6 +3,7 @@ package com.personalextension.app
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import com.personalextension.circlesearch.CirclePlugin
 import com.personalextension.core.Plugin
 import com.personalextension.core.PluginSwitch
 import com.personalextension.gmail.GmailPlugin
@@ -11,7 +12,7 @@ import com.personalextension.lunarcalendar.LunarPlugin
 /** Mọi tiện ích của app và việc bật/tắt chúng (PLG-UC01). */
 object PluginRegistry {
     /** Thứ tự hiện trên màn Tiện ích. Thêm tiện ích: thêm module rồi thêm một dòng ở đây. */
-    val all: List<Plugin> = listOf(GmailPlugin, LunarPlugin)
+    val all: List<Plugin> = listOf(GmailPlugin, LunarPlugin, CirclePlugin)
 
     /**
      * Bật: bật lại các thành phần rồi để tiện ích chạy lại việc của nó. Tắt: tiện ích dừng việc nền trước, rồi mới

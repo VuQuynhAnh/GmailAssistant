@@ -1,0 +1,63 @@
+package com.personalextension.circlesearch
+
+import android.app.Activity
+import android.media.projection.MediaProjectionConfig
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+
+/**
+ * Màn trong suốt chỉ để hiện hộp thoại "Bắt đầu chụp màn hình" của Android (CTS-UC01/BR-1). Từ Android 14 mỗi
+ * lần chụp phải hỏi lại; người dùng đồng ý thì giao kết quả cho [CaptureService] rồi đóng ngay.
+ */
+class ConsentActivity : ComponentActivity() {
+
+    private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val data = r.data
+        if (r.resultCode == Activity.RESULT_OK && data != null) {
+            CaptureService.start(this, r.resultCode, data)
+        } else {
+            // Từ chối: không làm gì thêm, trả lại vùng kích hoạt
+            TriggerZoneService.setHidden(false)
+        }
+        finish()
+        overridePendingTransitionCompat()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Mở lại sau khi xoay màn hình: hộp thoại đang hiện rồi, không xin lần hai
+        if (savedInstanceState != null) return
+        // Ẩn vùng kích hoạt để nó không lọt vào ảnh (mở từ ô Cài đặt nhanh hay "Thử ngay" cũng vậy)
+        TriggerZoneService.setHidden(true)
+        val mpm = getSystemService(MediaProjectionManager::class.java)
+        if (mpm == null) {
+            Toast.makeText(this, "Máy không hỗ trợ chụp màn hình", Toast.LENGTH_LONG).show()
+            TriggerZoneService.setHidden(false)
+            finish()
+            return
+        }
+        // Android 14+: ép chụp cả màn hình, không cho chọn "Một ứng dụng" (ảnh phải là đúng thứ đang thấy)
+        val intent = if (Build.VERSION.SDK_INT >= 34) {
+            mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+        } else {
+            mpm.createScreenCaptureIntent()
+        }
+        try {
+            consent.launch(intent)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Không mở được hộp thoại chụp màn hình", Toast.LENGTH_LONG).show()
+            TriggerZoneService.setHidden(false)
+            finish()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun overridePendingTransitionCompat() {
+        // Đóng không hiệu ứng để khung hình chụp không dính màn đang mờ dần
+        overridePendingTransition(0, 0)
+    }
+}

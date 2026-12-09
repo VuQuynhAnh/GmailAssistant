@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tiện ích Khoanh tìm của Personal Extension (CTS-UC01, CTS-UC02). Chỉ chụp khi người dùng đồng ý từng lần;
+     ảnh chỉ ở bộ nhớ tạm riêng của app và chỉ gửi cho app người dùng chọn -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Vùng kích hoạt nổi trên mọi app; quyền này cũng cho mở màn chụp, màn khoanh khi app đang ở nền -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Android 11+ ẩn app khác: khai để kiểm app Google (Lens) và Gemini có nhận ảnh chia sẻ không -->
+    <queries>
+        <package android:name="com.google.android.googlequicksearchbox" />
+        <package android:name="com.google.android.apps.bard" />
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="image/*" />
+        </intent>
+    </queries>
+
+    <application>
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:label="@string/circle_app_name" />
+
+        <!-- Chỉ để hiện hộp thoại xin chụp màn hình; trong suốt, không nằm trong danh sách gần đây -->
+        <activity
+            android:name=".ConsentActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Màn khoanh: toàn màn hình, task riêng; không dựng lại khi xoay để giữ nét khoanh -->
+        <activity
+            android:name=".SelectActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="com.personalextension.app.circle"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+
+        <service
+            android:name=".TriggerZoneService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Giữ một vùng chạm nhỏ trên màn hình do người dùng bật, để mở tính năng khoanh tìm" />
+        </service>
+
+        <!-- Chỉ chạy trong lúc chụp một khung hình -->
+        <service
+            android:name=".CaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <service
+            android:name=".CaptureTileService"
+            android:exported="true"
+            android:icon="@drawable/circle_ic_notify"
+            android:label="@string/circle_app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Chia sẻ ảnh vùng khoanh bằng đường dẫn cấp quyền đọc tạm, chỉ thư mục cache/capture -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.circlesearch.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/circle_file_paths" />
+        </provider>
+    </application>
+</manifest>
