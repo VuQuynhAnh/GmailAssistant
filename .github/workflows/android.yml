@@ -93,6 +93,7 @@ jobs:
       # trong app. Secret RELEASES_TOKEN: token fine-grained chỉ cho repo đó, quyền Contents: Read and write.
       # Chưa đặt Secret thì bỏ qua bước này (chỉ cảnh báo), bản phát hành private ở trên vẫn có.
       - name: Phát hành công khai (cho nút cập nhật trong app)
+        id: public
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           PUBLIC_REPO: VuQuynhAnh/GmailAssistant-releases
@@ -109,6 +110,7 @@ jobs:
             --title "Gmail Assistant 0.1.${{ github.run_number }}" \
             --notes-file "$RUNNER_TEMP/notes.md" \
             --latest
+          echo "published=true" >> "$GITHUB_OUTPUT"
 
       # Cập nhật mục giữa hai dấu BUILD:START / BUILD:END trong README; commit có [skip ci] để không build vòng lặp
       - name: Cập nhật README
@@ -116,12 +118,20 @@ jobs:
           VERSION: 0.1.${{ github.run_number }}
           RUN_NUMBER: ${{ github.run_number }}
           REPO: ${{ github.repository }}
+          PUBLISHED: ${{ steps.public.outputs.published }}
         run: |
           export BUILD_TIME="$(TZ=Asia/Ho_Chi_Minh date '+%Y-%m-%d %H:%M') (giờ VN)"
           export COMMIT="$(git rev-parse --short "$GITHUB_SHA")"
           python3 - <<'PY'
           import os, re
           e = os.environ
+          # Chưa phát hành công khai (chưa đặt RELEASES_TOKEN) thì link repo công khai sẽ 404: trỏ về bản trong repo này
+          if e.get("PUBLISHED") == "true":
+              apk = ("[gmailassistant.apk](https://github.com/VuQuynhAnh/GmailAssistant-releases/releases/latest/download/gmailassistant.apk) "
+                     "(repo công khai chỉ chứa APK; link luôn trỏ tới bản mới nhất)")
+          else:
+              apk = (f"[gmailassistant.apk](https://github.com/{e['REPO']}/releases/latest/download/gmailassistant.apk) "
+                     "(repo private, cần đăng nhập GitHub; chưa có bản công khai vì chưa đặt Secret RELEASES_TOKEN)")
           block = "\n".join([
               "<!-- BUILD:START -->",
               "## Bản mới nhất",
@@ -129,8 +139,7 @@ jobs:
               "*(CI tự cập nhật mục này sau mỗi lần build, đừng sửa tay.)*",
               "",
               f"- Phiên bản: **{e['VERSION']}** (build #{e['RUN_NUMBER']}, commit `{e['COMMIT']}`, {e['BUILD_TIME']})",
-              "- Tải APK: [gmailassistant.apk](https://github.com/VuQuynhAnh/GmailAssistant-releases/releases/latest/download/gmailassistant.apk) "
-              "(repo công khai chỉ chứa APK; link luôn trỏ tới bản mới nhất)",
+              f"- Tải APK: {apk}",
               f"- Thay đổi: xem [Releases](https://github.com/{e['REPO']}/releases)",
               f"- SHA-1 khoá ký (OAuth client Android): `{e['SIGNING_SHA1']}`",
               "<!-- BUILD:END -->",
