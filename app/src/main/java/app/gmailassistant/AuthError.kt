@@ -21,12 +21,7 @@ object AuthError {
     fun message(statusCode: Int?, email: String? = null): String {
         val base = baseMessage(statusCode)
         val transient = statusCode == 7 || statusCode == 8 || statusCode == 15
-        return if (email != null && isWorkspace(email) && !transient) "$base $ADMIN_HINT" else base
-    }
-
-    private fun isWorkspace(email: String): Boolean {
-        val domain = email.substringAfterLast("@", "").lowercase()
-        return domain.isNotEmpty() && domain != "gmail.com" && domain != "googlemail.com"
+        return if (email != null && ChatFilter.isWorkspace(email) && !transient) "$base $ADMIN_HINT" else base
     }
 
     private fun baseMessage(statusCode: Int?): String = when (statusCode) {

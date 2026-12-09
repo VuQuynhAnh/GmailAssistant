@@ -26,6 +26,22 @@ class RunSummaryTest {
     }
 
     @Test
+    fun `kết quả Chat lưu cùng tài khoản, tóm tắt bản trước chưa có Chat vẫn đọc được`() {
+        val s = RunSummary(
+            at(10, 2), "alarm",
+            listOf(AccountOutcome("nv@congty.example", "ok", 1, 1, chatCode = "ok", chatNotified = 2)),
+        )
+        assertEquals(s, RunSummary.parse(s.serialize()))
+        assertEquals(3, s.notified)
+        assertFalse(s.hasProblem)
+        assertEquals("Ổn · 2 tin đã báo", ResultText.chatLine(s.accounts[0]))
+        val blocked = s.copy(accounts = listOf(AccountOutcome("nv@congty.example", "ok", chatCode = ResultText.CHAT_BLOCKED)))
+        assertTrue(blocked.hasProblem)
+        val old = RunSummary.parse("5\talarm\na@example.com\tok\t0\t0")!!
+        assertEquals("", old.accounts[0].chatCode)
+    }
+
+    @Test
     fun `dữ liệu hỏng hoặc trống thì coi như chưa có lần kiểm`() {
         assertNull(RunSummary.parse(null))
         assertNull(RunSummary.parse(""))

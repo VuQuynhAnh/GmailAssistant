@@ -14,10 +14,10 @@ object UpdateVersion {
         codeFromTag(tag)?.let { it > installedCode } ?: false
 
     fun errorMessage(httpCode: Int): String = when (httpCode) {
-        401 -> "GitHub từ chối token (401): token sai hoặc đã hết hạn. Tạo token mới rồi dán lại."
-        // Repo private trả 404 (không phải 403) khi token không được đọc repo
-        404 -> "Không thấy bản phát hành (404): token chưa được cấp quyền đọc repo GmailAssistant, hoặc repo chưa có bản nào."
-        403 -> "GitHub chặn tạm thời (403), thường do gọi quá nhiều lần. Thử lại sau."
+        404 -> "Chưa có bản phát hành (404): repo ${Updater.RELEASE_REPO} chưa tạo, chưa để công khai, " +
+            "hoặc CI chưa đẩy bản nào (xem README, mục Cập nhật ngay trong app)."
+        // GitHub cho mỗi địa chỉ mạng hỏi 60 lần/giờ khi không đăng nhập
+        403, 429 -> "GitHub giới hạn số lần hỏi ($httpCode), thử lại sau ít phút."
         else -> "GitHub lỗi HTTP $httpCode. Thử lại sau."
     }
 

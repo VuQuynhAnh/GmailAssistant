@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,10 +41,11 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
     val summary = prefs.lastSummary
     val next = StatusWidget.nextCheckAt(prefs)
     val now = System.currentTimeMillis()
-    val notices = summary?.accounts?.map { ResultText.accountNotice(it.code, prefs.needsReauth(it.email)) }.orEmpty()
+    val notices = summary?.accounts?.map {
+        ResultText.accountNotice(it.code, prefs.needsReauth(it.email)) ?: ResultText.accountNotice(it.chatCode, reauth = false)
+    }.orEmpty()
     val checking = a.checking.value
     val update = a.update.value
-    val hasToken = prefs.hasGithubToken
     val version = Updater.installedVersionName(a)
     val statusLine = if (enabled) schedule.statusText(LocalDateTime.now()) else "Bật để app tự kiểm thư"
     val modeText = (if (prefs.mode == Prefs.MODE_ALARM) "Báo thức chính xác" else "Dịch vụ nền") +
@@ -56,6 +56,7 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
     if (accounts.isEmpty()) warnings.add(Warning("Chưa có tài khoản nào") { go(Tab.GUIDE) })
     accounts.filter { prefs.needsReauth(it) }.forEach { warnings.add(Warning("$it cần cấp lại quyền") { go(Tab.ACCOUNTS) }) }
     accounts.filter { prefs.adminBlocked(it) }.forEach { warnings.add(Warning("$it bị IT công ty chặn, đã ngừng tự kiểm") { go(Tab.ACCOUNTS) }) }
+    accounts.filter { prefs.chatBlocked(it) }.forEach { warnings.add(Warning("Chat của $it bị chặn, đã ngừng tự kiểm Chat") { go(Tab.ACCOUNTS) }) }
     if (schedule.isEmpty) warnings.add(Warning("Chưa đặt giờ thông báo nào") { go(Tab.ACCOUNTS) })
     if (!Notifier.canPost(a)) warnings.add(Warning("Chưa cho phép thông báo") { a.requestNotifications() })
     if (!AlarmScheduler.canExact(a)) warnings.add(Warning("Chưa cho phép báo thức chính xác") { a.requestExactAlarm() })
@@ -109,6 +110,12 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
                             ResultText.accountLine(o),
                             color = if (ResultText.isProblem(o.code)) MaterialTheme.colorScheme.error else Color.Unspecified,
                         )
+                        ResultText.chatLine(o)?.let {
+                            Text(
+                                "Chat: $it",
+                                color = if (ResultText.isProblem(o.chatCode)) MaterialTheme.colorScheme.error else Color.Unspecified,
+                            )
+                        }
                     }
                 }
             }
@@ -120,16 +127,7 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
 
         SectionCard("Phiên bản") {
             InfoRow("Đang dùng", version)
-            if (hasToken) {
-                UpdateBlock(a, update)
-            } else {
-                Text(
-                    "Muốn cập nhật ngay trong app, dán token GitHub ở tab Tài khoản (một lần).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedButton(onClick = { go(Tab.ACCOUNTS) }) { Text("Thêm token") }
-            }
+            UpdateBlock(a, update)
         }
     }
 }

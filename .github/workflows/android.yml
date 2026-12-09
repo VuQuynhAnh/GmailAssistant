@@ -89,6 +89,27 @@ jobs:
             --generate-notes \
             --target "${{ github.sha }}" --latest
 
+      # App tự cập nhật từ repo công khai chỉ chứa APK (mã nguồn và khoá ký vẫn ở repo private này), nên không cần token
+      # trong app. Secret RELEASES_TOKEN: token fine-grained chỉ cho repo đó, quyền Contents: Read and write.
+      # Chưa đặt Secret thì bỏ qua bước này (chỉ cảnh báo), bản phát hành private ở trên vẫn có.
+      - name: Phát hành công khai (cho nút cập nhật trong app)
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          PUBLIC_REPO: VuQuynhAnh/GmailAssistant-releases
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::Chưa đặt Secret RELEASES_TOKEN: app chưa tự cập nhật được (README, mục Cập nhật ngay trong app)"
+            exit 0
+          fi
+          tag="poc-v${{ github.run_number }}"
+          # Ghi chú công khai lấy từ bản phát hành private vừa tạo: cách cài, SHA-1 khoá ký (không bí mật), danh sách thay đổi
+          GH_TOKEN="${{ github.token }}" gh release view "$tag" --json body -q .body > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" "$RUNNER_TEMP/gmailassistant.apk" \
+            --repo "$PUBLIC_REPO" \
+            --title "Gmail Assistant 0.1.${{ github.run_number }}" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --latest
+
       # Cập nhật mục giữa hai dấu BUILD:START / BUILD:END trong README; commit có [skip ci] để không build vòng lặp
       - name: Cập nhật README
         env:
@@ -108,8 +129,8 @@ jobs:
               "*(CI tự cập nhật mục này sau mỗi lần build, đừng sửa tay.)*",
               "",
               f"- Phiên bản: **{e['VERSION']}** (build #{e['RUN_NUMBER']}, commit `{e['COMMIT']}`, {e['BUILD_TIME']})",
-              f"- Tải APK: [gmailassistant.apk](https://github.com/{e['REPO']}/releases/latest/download/gmailassistant.apk) "
-              "(cần đăng nhập GitHub vì repo private; link luôn trỏ tới bản mới nhất)",
+              "- Tải APK: [gmailassistant.apk](https://github.com/VuQuynhAnh/GmailAssistant-releases/releases/latest/download/gmailassistant.apk) "
+              "(repo công khai chỉ chứa APK; link luôn trỏ tới bản mới nhất)",
               f"- Thay đổi: xem [Releases](https://github.com/{e['REPO']}/releases)",
               f"- SHA-1 khoá ký (OAuth client Android): `{e['SIGNING_SHA1']}`",
               "<!-- BUILD:END -->",

@@ -28,9 +28,8 @@ class UpdateVersionTest {
     @Test
     fun `mã lỗi GitHub ra câu hướng dẫn`() {
         // SC: APP-UC01-SC3
-        assertTrue(UpdateVersion.errorMessage(401).contains("token"))
-        assertTrue(UpdateVersion.errorMessage(404).contains("quyền"))
-        assertTrue(UpdateVersion.errorMessage(403).contains("403"))
+        assertTrue(UpdateVersion.errorMessage(404).contains("GmailAssistant-releases"))
+        assertTrue(UpdateVersion.errorMessage(403).contains("thử lại sau"))
         assertTrue(UpdateVersion.errorMessage(500).contains("500"))
     }
 

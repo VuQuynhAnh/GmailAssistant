@@ -76,6 +76,14 @@ Lần build đầu CI tự tạo khoá ký `release-key.p12` và commit vào rep
 
 Mục Data Access không cần thêm scope: app tự xin quyền đọc thư lúc đăng nhập.
 
+**Google Chat (chỉ tài khoản công ty Workspace, tuỳ chọn):**
+
+6. Ô tìm kiếm gõ **Google Chat API** → **Enable**.
+7. Trong trang Google Chat API → tab **Configuration**: App name (vd `Mail Notifier`), Avatar URL (ảnh bất kỳ, vd `https://www.gstatic.com/images/branding/product/2x/chat_48dp.png`), Description; **bỏ chọn** các tính năng tương tác (Interactive features) → **Save**. Chat API trả 404 cho mọi lời gọi nếu chưa có bước này.
+8. Trên điện thoại: tab **Tài khoản** → **Cấp quyền Chat** ở tài khoản công ty. Lần kiểm đầu chỉ lấy mốc; từ lần sau báo tin mới.
+
+App chỉ đọc: danh sách phòng, tin, mình là thành viên nào, cài đặt thông báo và mốc đã đọc của từng phòng. IT công ty có thể chặn Chat riêng với Gmail; khi đó app báo và ngừng tự kiểm Chat của tài khoản đó.
+
 ### Bước 4 – Cài APK lên điện thoại (ĐT)
 
 1. Tải `gmailassistant.apk`. Repo private nên phải đăng nhập GitHub; chọn một trong hai cách:
@@ -97,7 +105,7 @@ Mở **Gmail Assistant**. Lần đầu app vào thẳng tab **Hướng dẫn**: 
 3. Cấp quyền: thông báo, báo thức chính xác, bỏ tối ưu pin (mỗi dòng có nút Cấp).
 4. **Mở cài đặt app** → trong ColorOS cho phép chạy nền và tự khởi động; khoá thẻ Gmail Assistant ở màn đa nhiệm.
 5. Bật thông báo nổi / màn khoá của kênh **Thư mới** (ColorOS hay tắt sẵn) → **Gửi thử**.
-6. **Bật theo dõi**. Chỉnh giờ thông báo ở tab **Tài khoản** nếu cần. Tuỳ chọn: thêm tiện ích, lưu token để cập nhật trong app.
+6. **Bật theo dõi**. Chỉnh giờ thông báo ở tab **Tài khoản** nếu cần. Tuỳ chọn: thêm tiện ích.
 
 | Mã lỗi khi thêm tài khoản | Nghĩa | Xử lý |
 |---|---|---|
@@ -113,7 +121,7 @@ Mở **Gmail Assistant**. Lần đầu app vào thẳng tab **Hướng dẫn**: 
 | Tab | Nội dung |
 |---|---|
 | Tổng quan | Bật/tắt theo dõi, đang trong hay ngoài giờ thông báo, việc cần xử lý, **lần kiểm gần nhất**, lần kế tiếp, Kiểm ngay, phiên bản + **Cập nhật** |
-| Tài khoản | Tài khoản (Cấp lại quyền, Xoá, Thêm), **giờ thông báo**, chu kỳ và chế độ A/B, quyền và thông báo thử, token cập nhật, Xuất CSV nhật ký |
+| Tài khoản | Tài khoản (Gmail + Chat, Cấp lại quyền, Cấp quyền Chat, Xoá, Thêm), **giờ thông báo**, chu kỳ và chế độ A/B, quyền và thông báo thử, Xuất CSV nhật ký |
 | Hướng dẫn | Các bước thiết lập quan trọng kèm nút mở thẳng trang cần làm, tự đánh dấu bước đã xong |
 
 Giao diện theo Material You: Android 12+ lấy màu theo hình nền, cả trong app và tiện ích.
@@ -123,12 +131,18 @@ Tiện ích hiện trạng thái, giờ kiểm gần nhất, số thư đã báo
 
 ### Cập nhật ngay trong app
 
-Repo private nên app cần một token GitHub **chỉ đọc**, dán một lần:
+Trong app không phải nhập gì: tab **Tổng quan** → **Kiểm tra bản mới → Cập nhật ngay** (mở app cũng tự hỏi, tối đa 6 giờ một lần).
+App tải APK từ repo **công khai** `VuQuynhAnh/GmailAssistant-releases`, repo này chỉ chứa APK; mã nguồn và khoá ký vẫn ở repo private này.
+Lần đầu Android bắt cho phép app "cài ứng dụng không rõ nguồn"; hệ thống có thể hỏi xác nhận khi cài. Dữ liệu giữ nguyên.
 
-1. (PC) GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
-2. Repository access: **Only select repositories** → `GmailAssistant`. Permissions → **Contents: Read-only**. Đặt hạn tuỳ ý, hết hạn thì tạo token mới.
-3. (ĐT) App → tab **Tài khoản → Cập nhật app** → dán token → **Lưu token**. Token được mã hoá bằng Android Keystore, không hiện lại.
-4. Từ đó: tab **Tổng quan** → **Kiểm tra bản mới → Cập nhật ngay** (mở app cũng tự hỏi, tối đa 6 giờ một lần). Lần đầu Android bắt cho phép app "cài ứng dụng không rõ nguồn"; hệ thống có thể hỏi xác nhận khi cài. Dữ liệu giữ nguyên.
+Thiết lập một lần trên PC để CI đẩy được APK sang repo công khai:
+
+1. GitHub → **New repository** → tên `GmailAssistant-releases`, chọn **Public**, tích **Add a README file** (repo trống thì không tạo được bản phát hành).
+2. **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**: Repository access **Only select repositories** → `GmailAssistant-releases`; Permissions → **Contents: Read and write**. Đặt hạn tuỳ ý, hết hạn thì tạo token mới và dán lại ở bước 3.
+3. Repo `GmailAssistant` (private) → **Settings → Secrets and variables → Actions → New repository secret**: tên `RELEASES_TOKEN`, giá trị là token vừa tạo.
+4. Tab **Actions** → workflow **Android** → **Run workflow** để có bản công khai đầu tiên.
+
+Chưa đặt Secret thì CI vẫn build và phát hành ở repo private, chỉ bỏ qua bước công khai (có cảnh báo). Ghi chú bản phát hành công khai gồm cách cài, SHA-1 khoá ký (không bí mật) và tiêu đề các commit.
 
 ### Bước 6 – Chạy đo
 
@@ -173,10 +187,11 @@ Bẫy giao diện (Compose, Kotlin 2.x bật strong skipping):
 | `RecoveryReceiver.kt`, `WatchdogWorker.kt` | Đặt lại lịch sau khởi động lại, cập nhật, chuỗi đứt |
 | `CheckRunner.kt` | Một lần kiểm mọi tài khoản, ghi nhật ký |
 | `GoogleAuth.kt`, `GmailApi.kt` | Quyền đọc Gmail qua Google Play services, gọi Gmail REST API |
+| `ChatApi.kt`, `ChatFilter.kt` | Đọc Google Chat (tài khoản Workspace), lọc tin theo cài đặt thông báo từng phòng |
 | `MailFilter.kt`, `SeenIds.kt`, `Notifier.kt`, `MailText.kt` | Lọc thư, chống báo trùng, phát thông báo (tên người gửi, đoạn trích, gom theo tài khoản) |
 | `RunLog.kt`, `DeviceState.kt` | Nhật ký đo (xuất CSV, giữ 7 ngày) |
 | `RunSummary.kt` | Tóm tắt lần kiểm gần nhất và lời hiển thị cho mã kết quả |
 | `StatusWidget.kt` | Tiện ích màn hình chính |
 | `AuthError.kt` | Giải thích lỗi thêm tài khoản |
-| `Updater.kt`, `UpdateVersion.kt`, `InstallReceiver.kt`, `SecretStore.kt` | Cập nhật trong app từ GitHub Releases; token mã hoá |
+| `Updater.kt`, `UpdateVersion.kt`, `InstallReceiver.kt` | Cập nhật trong app từ repo phát hành công khai |
 | `MainActivity.kt`, `ui/` | Màn hình 3 tab (`ui/*Tab.kt`, theme Material You `ui/Theme.kt`); Activity giữ trạng thái và hành động |

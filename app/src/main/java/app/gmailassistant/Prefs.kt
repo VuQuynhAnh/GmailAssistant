@@ -62,7 +62,8 @@ class Prefs(context: Context) {
     /** Xoá tài khoản cùng mốc đồng bộ và trạng thái đăng nhập của nó. */
     fun removeAccount(email: String) {
         accounts = accounts.filterNot { it == email }
-        sp.edit().remove("hid_$email").remove("reauth_$email").remove("blocked_$email").apply()
+        sp.edit().remove("hid_$email").remove("reauth_$email").remove("blocked_$email")
+            .remove("chat_since_$email").remove("chat_me_$email").remove("chat_blocked_$email").apply()
     }
 
     fun historyId(email: String): String? = sp.getString("hid_$email", null)
@@ -78,21 +79,30 @@ class Prefs(context: Context) {
 
     fun setAdminBlocked(email: String, v: Boolean) = sp.edit().putBoolean("blocked_$email", v).apply()
 
+    /** Mốc đã xét tin Chat của tài khoản; `null` khi chưa kiểm Chat lần nào (lần đầu chỉ lấy mốc, NTF-UC01/BR-8). */
+    fun chatSince(email: String): Long? = sp.getLong("chat_since_$email", 0).takeIf { it > 0 }
+
+    fun setChatSince(email: String, ms: Long) = sp.edit().putLong("chat_since_$email", ms).apply()
+
+    /** Tên của chính người dùng trong Chat (`users/…`), để bỏ tin mình gửi và nhận ra tin @nhắc mình. */
+    fun chatMe(email: String): String? = sp.getString("chat_me_$email", null)
+
+    fun setChatMe(email: String, name: String) = sp.edit().putString("chat_me_$email", name).apply()
+
+    /** Google từ chối đọc Chat của tài khoản (thường do IT chặn) và đã báo; tự kiểm bỏ qua Chat (NTF-UC01/BR-10). */
+    fun chatBlocked(email: String): Boolean = sp.getBoolean("chat_blocked_$email", false)
+
+    fun setChatBlocked(email: String, v: Boolean) = sp.edit().putBoolean("chat_blocked_$email", v).apply()
+
     /** Tóm tắt lần kiểm gần nhất cho tab Tổng quan và tiện ích (NTF-UC02); `null` khi chưa kiểm lần nào. */
     var lastSummary: RunSummary?
         get() = RunSummary.parse(sp.getString("last_summary", null))
         set(v) = sp.edit().putString("last_summary", v?.serialize()).apply()
 
-    /**
-     * Token GitHub chỉ đọc để tải bản cập nhật (APP-UC01), lưu dạng đã mã hoá bằng khoá trong Android Keystore.
-     * Không giải mã được (vd khoá bị xoá) thì coi như chưa có token.
-     */
-    var githubToken: String?
-        get() = sp.getString("github_token", null)?.let { SecretStore.decrypt(it) }
-        set(v) = sp.edit().putString("github_token", v?.let { SecretStore.encrypt(it) }).apply()
-
-    /** Có token đã lưu hay không, không cần giải mã (để vẽ màn hình). */
-    val hasGithubToken: Boolean get() = sp.getString("github_token", null) != null
+    /** Cập nhật không còn cần token GitHub (APP-UC01): xoá token bản trước còn lưu trong máy. */
+    fun forgetGithubToken() {
+        if (sp.contains("github_token")) sp.edit().remove("github_token").apply()
+    }
 
     fun loadSeen(): SeenIds = SeenIds.parse(sp.getString("seen", null))
 

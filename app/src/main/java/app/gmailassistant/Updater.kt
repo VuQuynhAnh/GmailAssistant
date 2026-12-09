@@ -13,11 +13,13 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
- * Cập nhật app lên bản mới nhất ngay trong app (APP-UC01): hỏi GitHub Releases của repo (private, cần token chỉ đọc),
- * tải APK rồi giao cho trình cài đặt của Android cài đè. Cùng khoá ký nên dữ liệu và quyền giữ nguyên.
+ * Cập nhật app lên bản mới nhất ngay trong app (APP-UC01): hỏi GitHub Releases của repo công khai chỉ chứa APK
+ * (mã nguồn vẫn ở repo private), tải APK rồi giao cho trình cài đặt của Android cài đè. Không cần token.
+ * Cùng khoá ký nên dữ liệu và quyền giữ nguyên.
  */
 object Updater {
-    private const val REPO = "VuQuynhAnh/GmailAssistant"
+    /** CI đẩy APK sang đây sau mỗi lần build. */
+    const val RELEASE_REPO = "VuQuynhAnh/GmailAssistant-releases"
     private const val APK_NAME = "gmailassistant.apk"
 
     data class Release(val tag: String, val title: String, val notes: String, val assetUrl: String, val size: Long)
@@ -43,17 +45,16 @@ object Updater {
     fun installedVersionName(context: Context): String =
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
 
-    private fun request(url: String, token: String, accept: String) = Request.Builder()
+    private fun request(url: String, accept: String) = Request.Builder()
         .url(url)
-        .header("Authorization", "Bearer $token")
         .header("Accept", accept)
         .header("X-GitHub-Api-Version", "2022-11-28")
         .header("User-Agent", "GmailAssistant-Updater")
         .build()
 
     /** Bản phát hành mới nhất. Gọi trên luồng IO. */
-    fun latest(token: String): Release {
-        val req = request("https://api.github.com/repos/$REPO/releases/latest", token, "application/vnd.github+json")
+    fun latest(): Release {
+        val req = request("https://api.github.com/repos/$RELEASE_REPO/releases/latest", "application/vnd.github+json")
         http.newCall(req).execute().use { res ->
             if (!res.isSuccessful) throw GithubError(res.code)
             val json = JSONObject(res.body?.string() ?: "{}")
@@ -64,7 +65,7 @@ object Updater {
                 for (i in 0 until assets.length()) {
                     val a = assets.getJSONObject(i)
                     if (a.optString("name") == APK_NAME) {
-                        url = a.optString("url")
+                        url = a.optString("browser_download_url")
                         size = a.optLong("size")
                     }
                 }
@@ -79,13 +80,10 @@ object Updater {
         }
     }
 
-    /**
-     * Tải APK vào bộ nhớ đệm riêng của app. GitHub chuyển hướng sang máy chủ lưu file khác host;
-     * OkHttp tự bỏ header Authorization khi đổi host nên token không bị gửi ra ngoài GitHub.
-     */
-    fun download(context: Context, token: String, release: Release, onProgress: (Int) -> Unit): File {
+    /** Tải APK vào bộ nhớ đệm riêng của app (link công khai, GitHub tự chuyển hướng sang máy chủ lưu file). */
+    fun download(context: Context, release: Release, onProgress: (Int) -> Unit): File {
         val file = File(context.cacheDir, "update.apk")
-        http.newCall(request(release.assetUrl, token, "application/octet-stream")).execute().use { res ->
+        http.newCall(request(release.assetUrl, "application/octet-stream")).execute().use { res ->
             if (!res.isSuccessful) throw GithubError(res.code)
             val body = res.body ?: throw IllegalStateException("empty")
             val total = if (release.size > 0) release.size else body.contentLength()

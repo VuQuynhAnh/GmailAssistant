@@ -10,7 +10,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,9 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.gmailassistant.AlarmScheduler
+import app.gmailassistant.ChatFilter
 import app.gmailassistant.DeviceState
 import app.gmailassistant.MainActivity
 import app.gmailassistant.Notifier
@@ -33,7 +32,7 @@ import app.gmailassistant.TimeRange
 
 /**
  * Tài khoản và mọi cài đặt: danh sách tài khoản, giờ thông báo, cách kiểm thư, quyền & thông báo,
- * token cập nhật app, xuất nhật ký đo.
+ * xuất nhật ký đo.
  */
 @Composable
 fun AccountsTab(a: MainActivity) {
@@ -41,7 +40,14 @@ fun AccountsTab(a: MainActivity) {
     val prefs = Prefs(a)
     val summary = prefs.lastSummary
     val rows = prefs.accounts.map { email -> Triple(email, prefs.needsReauth(email), summary?.outcomeOf(email)) }
-    val notices = rows.map { (_, reauth, outcome) -> ResultText.accountNotice(outcome?.code, reauth) }
+    val notices = rows.map { (_, reauth, outcome) ->
+        ResultText.accountNotice(outcome?.code, reauth) ?: ResultText.accountNotice(outcome?.chatCode, reauth = false)
+    }
+    // Dòng Chat: chỉ tài khoản Workspace; chưa kiểm Chat lần nào thì nhắc cấp quyền
+    val chatLines = rows.map { (email, _, outcome) ->
+        if (!ChatFilter.isWorkspace(email)) null else outcome?.let { ResultText.chatLine(it) } ?: "Chưa kiểm Chat lần nào"
+    }
+    val chatBad = rows.map { (_, _, outcome) -> outcome != null && outcome.chatCode.isNotEmpty() && ResultText.isProblem(outcome.chatCode) }
     val error = a.authError.value
     val schedule = prefs.schedule
     val mode = prefs.mode
@@ -50,10 +56,8 @@ fun AccountsTab(a: MainActivity) {
     val canExact = AlarmScheduler.canExact(a)
     val battery = a.ignoringBattery()
     val bucket = DeviceState.bucketName(DeviceState.capture(a).bucket)
-    val hasToken = prefs.hasGithubToken
     var confirmRemove by remember { mutableStateOf<String?>(null) }
     var confirmClearLog by remember { mutableStateOf(false) }
-    var tokenInput by remember { mutableStateOf("") }
 
     TabPage("Tài khoản") {
         if (error != null) AuthErrorCard(error) { a.authError.value = null }
@@ -69,9 +73,13 @@ fun AccountsTab(a: MainActivity) {
                 }
                 val bad = reauth || (outcome != null && ResultText.isProblem(outcome.code))
                 AccountName(email, notices[i])
-                Text(line, color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Gmail: $line", color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                chatLines[i]?.let {
+                    Text("Chat: $it", color = if (chatBad[i]) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { a.authorizeAccount(email) }) { Text("Cấp lại quyền") }
+                    if (chatLines[i] != null) OutlinedButton(onClick = { a.authorizeChat(email) }) { Text("Cấp quyền Chat") }
                     TextButton(onClick = { confirmRemove = email }) { Text("Xoá") }
                 }
             }
@@ -102,31 +110,6 @@ fun AccountsTab(a: MainActivity) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { a.sendTestNotification() }) { Text("Gửi thử") }
                 OutlinedButton(onClick = { a.openNotificationSettings() }) { Text("Cài đặt thông báo") }
-            }
-        }
-
-        SectionCard("Cập nhật app") {
-            if (hasToken) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Đã lưu token GitHub", Modifier.weight(1f))
-                    TextButton(onClick = { a.clearGithubToken() }) { Text("Xoá token") }
-                }
-                Text("Nút cập nhật nằm ở tab Tổng quan.", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Text("Dán token GitHub chỉ đọc (cách tạo: tab Hướng dẫn).", style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
-                    value = tokenInput,
-                    onValueChange = { tokenInput = it },
-                    label = { Text("Token GitHub") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Button(onClick = {
-                    a.saveGithubToken(tokenInput)
-                    tokenInput = ""
-                }, enabled = tokenInput.isNotBlank()) { Text("Lưu token") }
             }
         }
 

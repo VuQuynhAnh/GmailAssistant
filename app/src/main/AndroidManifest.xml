@@ -20,6 +20,7 @@
     <!-- Bấm thông báo mở app Gmail: Android 11+ cần khai báo gói muốn tìm -->
     <queries>
         <package android:name="com.google.android.gm" />
+        <package android:name="com.google.android.apps.dynamite" />
     </queries>
 
     <application

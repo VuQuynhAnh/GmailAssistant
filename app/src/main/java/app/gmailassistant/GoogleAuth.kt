@@ -20,6 +20,20 @@ object GoogleAuth {
     /** Chỉ quyền đọc: không gửi, sửa hay xoá thư. */
     const val GMAIL_READONLY = "https://www.googleapis.com/auth/gmail.readonly"
 
+    val GMAIL = listOf(GMAIL_READONLY)
+
+    /**
+     * Quyền đọc Google Chat (chỉ tài khoản Workspace): danh sách phòng, tin, mình là thành viên nào,
+     * cài đặt thông báo và mốc đã đọc của từng phòng. Xin riêng với Gmail: chưa cấp quyền Chat thì Gmail vẫn chạy.
+     */
+    val CHAT = listOf(
+        "https://www.googleapis.com/auth/chat.spaces.readonly",
+        "https://www.googleapis.com/auth/chat.messages.readonly",
+        "https://www.googleapis.com/auth/chat.memberships.readonly",
+        "https://www.googleapis.com/auth/chat.users.spacesettings",
+        "https://www.googleapis.com/auth/chat.users.readstate.readonly",
+    )
+
     sealed class Token {
         data class Ok(val accessToken: String) : Token()
         /** Cần người dùng thao tác (đồng ý lại, chọn tài khoản…): không làm được từ nền. */
@@ -27,17 +41,17 @@ object GoogleAuth {
         data class Failed(val reason: String) : Token()
     }
 
-    fun request(email: String): AuthorizationRequest = AuthorizationRequest.builder()
-        .setRequestedScopes(listOf(Scope(GMAIL_READONLY)))
+    private fun request(email: String, scopes: List<String>): AuthorizationRequest = AuthorizationRequest.builder()
+        .setRequestedScopes(scopes.map { Scope(it) })
         .setAccount(Account(email, "com.google"))
         .build()
 
-    suspend fun authorize(context: Context, email: String): AuthorizationResult =
-        Identity.getAuthorizationClient(context).authorize(request(email)).await()
+    suspend fun authorize(context: Context, email: String, scopes: List<String> = GMAIL): AuthorizationResult =
+        Identity.getAuthorizationClient(context).authorize(request(email, scopes)).await()
 
     /** Lấy token không mở giao diện; dùng được từ nền khi người dùng đã đồng ý trước đó. */
-    suspend fun silentToken(context: Context, email: String): Token = try {
-        val result = authorize(context, email)
+    suspend fun silentToken(context: Context, email: String, scopes: List<String> = GMAIL): Token = try {
+        val result = authorize(context, email, scopes)
         val token = result.accessToken
         when {
             result.hasResolution() -> Token.NeedsUi(result.pendingIntent)

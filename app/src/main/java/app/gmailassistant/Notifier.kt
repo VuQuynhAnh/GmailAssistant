@@ -20,6 +20,10 @@ import java.time.LocalDateTime
 
 object Notifier {
     const val CH_MAIL = "mail"
+    const val CH_CHAT = "chat"
+    private const val CHAT_PACKAGE = "com.google.android.apps.dynamite"
+    private const val TAG_CHAT = "chat"
+    private const val TAG_CHAT_SUMMARY = "chat-summary"
     private const val CH_STATUS = "status"
     const val SERVICE_ID = 1
     private const val GMAIL_PACKAGE = "com.google.android.gm"
@@ -42,6 +46,12 @@ object Notifier {
             NotificationChannel(CH_MAIL, "Thư mới", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Mỗi thư mới cần báo một thông báo"
                 // Màn hình khoá theo cài đặt ẩn nội dung nhạy cảm của Android (NTF-UC01/BR-5)
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_CHAT, "Tin Chat mới", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Tin Google Chat mới của tài khoản công ty"
                 lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             },
         )
@@ -75,8 +85,49 @@ object Notifier {
         if (metas.isEmpty() || !canPost(context)) return 0
         val batch = metas.size > 1
         metas.forEach { post(context, email, it.id, it.from, it.subject, it.snippet, it.internalDate, silent = batch) }
-        postGroupSummary(context, email, alert = batch)
+        postSummary(context, email, chat = false, alert = batch)
         return metas.size
+    }
+
+    /**
+     * Tin Google Chat mới của một tài khoản (NTF-UC01/BR-5): tiêu đề là tên phòng (tin nhắn riêng thì "Tin nhắn riêng"),
+     * nội dung là vài dòng đầu của tin. Nhiều tin một lần kiểm thì tin lẻ im lặng, tóm tắt kêu một lần.
+     * Trả về số tin đã báo (0 khi chưa có quyền thông báo).
+     */
+    fun chats(context: Context, email: String, items: List<Pair<ChatApi.Space, ChatApi.Message>>): Int {
+        if (items.isEmpty() || !canPost(context)) return 0
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val batch = items.size > 1
+        val group = "chat:$email"
+        items.forEach { (space, m) ->
+            val title = when {
+                space.type == ChatFilter.DM -> "Tin nhắn riêng"
+                space.title.isNotBlank() -> space.title
+                else -> "Nhóm chat"
+            }
+            val text = m.text.trim().take(300).ifEmpty { "(tin có tệp, thẻ hoặc hình)" }
+            val n = Notification.Builder(context, CH_CHAT)
+                .setSmallIcon(R.drawable.ic_notify)
+                .setColor(ACCENT)
+                .setLargeIcon(avatar(context, title))
+                .setContentTitle(title)
+                .setContentText(text)
+                .setSubText(email)
+                .setStyle(Notification.BigTextStyle().setBigContentTitle(title).bigText(text))
+                .setWhen(if (m.msg.createTimeMs > 0) m.msg.createTimeMs else System.currentTimeMillis())
+                .setShowWhen(true)
+                .setCategory(Notification.CATEGORY_MESSAGE)
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicVersion(context, "Có tin Chat mới", email))
+                .setGroup(group)
+                .setGroupAlertBehavior(if (batch) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_ALL)
+                .setContentIntent(openPackage(context, CHAT_PACKAGE, m.msg.name.hashCode()))
+                .setAutoCancel(true)
+                .build()
+            nm.notify(TAG_CHAT, "$email|${m.msg.name}".hashCode(), n)
+        }
+        postSummary(context, email, chat = true, alert = batch)
+        return items.size
     }
 
     /** Thông báo thử với dữ liệu giả, để xem cách hiển thị và quyền thông báo mà không cần thư thật (NTF-UC02/BR-7). */
@@ -128,7 +179,7 @@ object Notifier {
             .setGroup(group)
             // Trong nhóm: thư lẻ im lặng khi báo gộp, để tóm tắt kêu thay
             .setGroupAlertBehavior(if (silent) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_ALL)
-            .setContentIntent(openGmail(context, messageId.hashCode()))
+            .setContentIntent(openPackage(context, GMAIL_PACKAGE, messageId.hashCode()))
             .setAutoCancel(true)
             .build()
         nm.notify(TAG_MAIL, "$email|$messageId".hashCode(), n)
@@ -136,14 +187,16 @@ object Notifier {
     }
 
     /**
-     * Từ hai thư trở lên của một tài khoản: một thông báo tóm tắt "n thư mới" liệt kê người gửi và tiêu đề.
-     * [alert]: tóm tắt kêu (báo gộp); không thì im vì thư lẻ vừa kêu rồi.
+     * Từ hai thư (hoặc hai tin Chat) trở lên của một tài khoản: một thông báo tóm tắt "n thư mới" / "n tin Chat mới"
+     * liệt kê từng dòng. [alert]: tóm tắt kêu (báo gộp); không thì im vì thông báo lẻ vừa kêu rồi.
      */
-    private fun postGroupSummary(context: Context, email: String, alert: Boolean) {
+    private fun postSummary(context: Context, email: String, chat: Boolean, alert: Boolean) {
         val nm = context.getSystemService(NotificationManager::class.java)
-        val group = "mail:$email"
+        val group = (if (chat) "chat:" else "mail:") + email
+        val tag = if (chat) TAG_CHAT else TAG_MAIL
+        val channel = if (chat) CH_CHAT else CH_MAIL
         val items = nm.activeNotifications.filter {
-            it.tag == TAG_MAIL && it.notification.group == group &&
+            it.tag == tag && it.notification.group == group &&
                 (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0
         }
         if (items.size < 2) return
@@ -152,24 +205,24 @@ object Notifier {
             val ex = it.notification.extras
             style.addLine("${ex.getCharSequence(Notification.EXTRA_TITLE) ?: ""}  ${ex.getCharSequence(Notification.EXTRA_TEXT) ?: ""}")
         }
-        val text = "${items.size} thư mới"
-        val summary = Notification.Builder(context, CH_MAIL)
+        val text = "${items.size} " + (if (chat) "tin Chat mới" else "thư mới")
+        val summary = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(ACCENT)
             .setContentTitle(text)
             .setContentText(email)
             .setSubText(email)
             .setStyle(style)
-            .setCategory(Notification.CATEGORY_EMAIL)
+            .setCategory(if (chat) Notification.CATEGORY_MESSAGE else Notification.CATEGORY_EMAIL)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion(context, text, email))
             .setGroup(group)
             .setGroupSummary(true)
             .setGroupAlertBehavior(if (alert) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_CHILDREN)
-            .setContentIntent(openGmail(context, group.hashCode()))
+            .setContentIntent(openPackage(context, if (chat) CHAT_PACKAGE else GMAIL_PACKAGE, group.hashCode()))
             .setAutoCancel(true)
             .build()
-        nm.notify(TAG_SUMMARY, email.hashCode(), summary)
+        nm.notify(if (chat) TAG_CHAT_SUMMARY else TAG_SUMMARY, email.hashCode(), summary)
     }
 
     /** Bản hiện trên màn khoá khi Android ẩn nội dung nhạy cảm: không lộ người gửi hay tiêu đề. */
@@ -198,8 +251,9 @@ object Notifier {
         return Icon.createWithBitmap(bmp)
     }
 
-    private fun openGmail(context: Context, requestCode: Int): PendingIntent {
-        val open = context.packageManager.getLaunchIntentForPackage(GMAIL_PACKAGE)
+    /** Mở app Gmail hoặc Google Chat (NTF-UC01/BR-6); máy không có app đó thì mở Gmail Assistant. */
+    private fun openPackage(context: Context, pkg: String, requestCode: Int): PendingIntent {
+        val open = context.packageManager.getLaunchIntentForPackage(pkg)
             ?: Intent(context, MainActivity::class.java)
         return PendingIntent.getActivity(
             context, requestCode, open,
@@ -222,28 +276,34 @@ object Notifier {
         context.getSystemService(NotificationManager::class.java).notify("reauth", email.hashCode(), n)
     }
 
-    /** IT công ty chặn app đọc Gmail của tài khoản: báo một lần để người dùng biết vì sao không còn thông báo thư. */
-    fun adminBlocked(context: Context, email: String) {
+    /**
+     * IT công ty chặn app đọc Gmail ([chat] `false`) hoặc Google Chat ([chat] `true`) của tài khoản: báo để người dùng
+     * biết vì sao không còn thông báo (NTF-UC01/BR-10).
+     */
+    fun adminBlocked(context: Context, email: String, chat: Boolean = false) {
         if (!canPost(context)) return
+        val what = if (chat) "Google Chat" else "Gmail"
         val n = Notification.Builder(context, CH_STATUS)
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(ACCENT)
-            .setContentTitle("IT công ty đã chặn quyền đọc thư")
+            .setContentTitle(if (chat) "Google từ chối đọc Chat (thường do IT chặn)" else "IT công ty đã chặn quyền đọc thư")
             .setContentText(email)
             .setStyle(
                 Notification.BigTextStyle().bigText(
-                    "$email\nQuản trị viên Google Workspace không cho app đọc Gmail của tài khoản này, chỉ IT mở lại được. " +
-                        "App đã ngừng tự kiểm tài khoản này; bấm Kiểm ngay hoặc Cấp lại quyền trong app để thử lại.",
+                    "$email\nQuản trị viên Google Workspace không cho app đọc $what của tài khoản này, chỉ IT mở lại được. " +
+                        "App đã ngừng tự kiểm $what của tài khoản này; bấm Kiểm ngay trong app để thử lại.",
                 ),
             )
             .setContentIntent(openApp(context))
             .setAutoCancel(true)
             .build()
-        context.getSystemService(NotificationManager::class.java).notify(TAG_BLOCKED, email.hashCode(), n)
+        context.getSystemService(NotificationManager::class.java).notify(blockedTag(chat), email.hashCode(), n)
     }
 
-    fun cancelAdminBlocked(context: Context, email: String) =
-        context.getSystemService(NotificationManager::class.java).cancel(TAG_BLOCKED, email.hashCode())
+    fun cancelAdminBlocked(context: Context, email: String, chat: Boolean = false) =
+        context.getSystemService(NotificationManager::class.java).cancel(blockedTag(chat), email.hashCode())
+
+    private fun blockedTag(chat: Boolean) = if (chat) "$TAG_BLOCKED-chat" else TAG_BLOCKED
 
     /** Thông báo thường trực bắt buộc của dịch vụ nền trong giờ thông báo (chế độ B). */
     fun serviceNotification(context: Context): Notification =

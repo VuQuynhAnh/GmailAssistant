@@ -41,7 +41,6 @@ fun GuideTab(a: MainActivity, go: (Tab) -> Unit) {
     val permissions = canNotify && canExact && battery
     val enabled = prefs.enabled
     val widget = a.hasWidget()
-    val hasToken = prefs.hasGithubToken
     val error = a.authError.value
     val uri = LocalUriHandler.current
     val required = listOf(hasAccount, permissions, enabled)
@@ -60,11 +59,17 @@ fun GuideTab(a: MainActivity, go: (Tab) -> Unit) {
             LinkButton("2. Tạo màn đồng ý (Get started, chọn External)") { uri.openUri("https://console.cloud.google.com/auth/overview") }
             LinkButton("3. Thêm các Gmail vào Test users") { uri.openUri("https://console.cloud.google.com/auth/audience") }
             LinkButton("4. Tạo client Android (package + SHA-1)") { uri.openUri("https://console.cloud.google.com/auth/clients/create") }
+            Text("Có tài khoản công ty muốn nhận tin Google Chat thì làm thêm:", style = MaterialTheme.typography.bodySmall)
+            LinkButton("5. Bật Google Chat API") { uri.openUri("https://console.cloud.google.com/apis/library/chat.googleapis.com") }
+            LinkButton("6. Cấu hình Chat app (tên, ảnh, bỏ tính năng tương tác)") {
+                uri.openUri("https://console.cloud.google.com/apis/api/chat.googleapis.com/hangouts-chat")
+            }
         }
 
         Step(2, "Thêm tài khoản Gmail", hasAccount) {
             Text(
-                "Gặp \"Google chưa xác minh ứng dụng này\" thì bấm Tiếp tục. Ở chế độ Testing, 7 ngày phải bấm Cấp lại quyền một lần.",
+                "Gặp \"Google chưa xác minh ứng dụng này\" thì bấm Tiếp tục. Ở chế độ Testing, 7 ngày phải bấm Cấp lại quyền một lần. " +
+                    "Tài khoản công ty muốn nhận tin Chat: ở tab Tài khoản bấm Cấp quyền Chat.",
                 style = MaterialTheme.typography.bodySmall,
             )
             if (error != null) AuthErrorCard(error) { a.authError.value = null }
@@ -86,7 +91,7 @@ fun GuideTab(a: MainActivity, go: (Tab) -> Unit) {
         }
 
         Step(5, "Bật thông báo nổi rồi gửi thử", null) {
-            Text("Trong kênh \"Thư mới\", bật thông báo nổi và màn khoá.", style = MaterialTheme.typography.bodySmall)
+            Text("Trong kênh \"Thư mới\" và \"Tin Chat mới\", bật thông báo nổi và màn khoá.", style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { a.sendTestNotification() }) { Text("Gửi thử") }
                 OutlinedButton(onClick = { a.openNotificationSettings() }) { Text("Cài đặt thông báo") }
@@ -106,16 +111,6 @@ fun GuideTab(a: MainActivity, go: (Tab) -> Unit) {
             if (!widget) OutlinedButton(onClick = { a.pinWidget() }) { Text("Thêm tiện ích") }
         }
 
-        Step(8, "Cập nhật ngay trong app (tuỳ chọn)", hasToken) {
-            Text(
-                "Tạo token chỉ cho repo GmailAssistant, quyền Contents: Read-only, rồi dán ở tab Tài khoản.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            if (!hasToken) {
-                LinkButton("Tạo token GitHub") { uri.openUri("https://github.com/settings/personal-access-tokens/new") }
-                TextButton(onClick = { go(Tab.ACCOUNTS) }) { Text("Tới chỗ dán token") }
-            }
-        }
     }
 }
 

@@ -56,6 +56,9 @@ class MainActivity : ComponentActivity() {
     /** Tài khoản đang chờ màn đồng ý của Google; giữ qua lúc Activity bị tạo lại khi ColorOS dọn bộ nhớ. */
     private var pendingEmail: String? = null
 
+    /** Màn đồng ý đang chờ là quyền đọc Chat (không phải Gmail). */
+    private var pendingChat = false
+
     private val chooseAccount = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val email = r.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
         if (r.resultCode == RESULT_OK && email != null) authorizeAccount(email) else say("Chưa chọn tài khoản")
@@ -72,7 +75,11 @@ class MainActivity : ComponentActivity() {
         }
         try {
             val token = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data).accessToken
-            if (token != null) finishAdd(email, token) else authFailed(email, null)
+            when {
+                token == null -> authFailed(email, null)
+                pendingChat -> chatGranted(email)
+                else -> finishAdd(email, token)
+            }
         } catch (e: ApiException) {
             authFailed(email, e.statusCode)
         } catch (e: Exception) {
@@ -95,6 +102,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingEmail = savedInstanceState?.getString(KEY_PENDING_EMAIL)
+        pendingChat = savedInstanceState?.getBoolean(KEY_PENDING_CHAT) ?: false
+        Prefs(this).forgetGithubToken()
         enableEdgeToEdge()
         setContent { AppTheme { AppScreen(this) } }
         lifecycleScope.launch {
@@ -111,6 +120,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_PENDING_EMAIL, pendingEmail)
+        outState.putBoolean(KEY_PENDING_CHAT, pendingChat)
     }
 
     override fun onResume() {
@@ -194,18 +204,25 @@ class MainActivity : ComponentActivity() {
         chooseAccount.launch(AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null))
     }
 
-    internal fun authorizeAccount(email: String) {
+    internal fun authorizeAccount(email: String) = authorize(email, chat = false)
+
+    /** Xin quyền đọc Google Chat cho tài khoản Workspace (NTF-UC01/BR-4); quyền Gmail không đổi. */
+    internal fun authorizeChat(email: String) = authorize(email, chat = true)
+
+    private fun authorize(email: String, chat: Boolean) {
         authError.value = null
         pendingEmail = email
+        pendingChat = chat
         lifecycleScope.launch {
             try {
-                val result = GoogleAuth.authorize(this@MainActivity, email)
+                val result = GoogleAuth.authorize(this@MainActivity, email, if (chat) GoogleAuth.CHAT else GoogleAuth.GMAIL)
                 val pi = result.pendingIntent
                 val token = result.accessToken
                 when {
                     result.hasResolution() && pi != null -> consent.launch(IntentSenderRequest.Builder(pi).build())
-                    token != null -> finishAdd(email, token)
-                    else -> authFailed(email, null)
+                    token == null -> authFailed(email, null)
+                    chat -> chatGranted(email)
+                    else -> finishAdd(email, token)
                 }
             } catch (e: ApiException) {
                 authFailed(email, e.statusCode)
@@ -221,6 +238,18 @@ class MainActivity : ComponentActivity() {
         authError.value = "$email: ${AuthError.message(statusCode, email)}"
         RunLog.event(this, "auth_error", "code=${statusCode ?: "none"}")
         refresh()
+    }
+
+    /** Đã cấp quyền Chat: hết bị chặn (nếu có) và kiểm ngay để lấy mốc, từ lần sau báo tin mới. */
+    private fun chatGranted(email: String) {
+        pendingEmail = null
+        val prefs = Prefs(this)
+        if (prefs.chatBlocked(email)) {
+            prefs.setChatBlocked(email, false)
+            Notifier.cancelAdminBlocked(this, email, chat = true)
+        }
+        say("Đã cấp quyền đọc Chat cho $email")
+        checkNow()
     }
 
     private fun finishAdd(email: String, token: String) {
@@ -332,40 +361,22 @@ class MainActivity : ComponentActivity() {
 
     // ---------- Cập nhật app (APP-UC01) ----------
 
-    internal fun saveGithubToken(token: String) {
-        if (token.isBlank()) return
-        Prefs(this).githubToken = token.trim()
-        update.value = UpdateUi.Idle
-        say("Đã lưu token")
-        refresh()
-    }
-
-    internal fun clearGithubToken() {
-        Prefs(this).githubToken = null
-        update.value = UpdateUi.Idle
-        refresh()
-    }
-
-    /** Mở app thì tự hỏi bản mới, tối đa 6 giờ một lần, chỉ khi đã có token (APP-UC01/BR-2). */
+    /** Mở app thì tự hỏi bản mới, tối đa 6 giờ một lần (APP-UC01/BR-2). */
     private fun autoCheckUpdate() {
         val prefs = Prefs(this)
         val u = update.value
         // Đang hỏi, đang tải/cài, hoặc đã thấy bản mới thì không hỏi lại
-        if (!prefs.hasGithubToken || u == UpdateUi.Checking || u is UpdateUi.Downloading || u == UpdateUi.Installing || u is UpdateUi.Available) return
+        if (u == UpdateUi.Checking || u is UpdateUi.Downloading || u == UpdateUi.Installing || u is UpdateUi.Available) return
         if (System.currentTimeMillis() - prefs.lastUpdateCheckAt < 6 * 60 * 60 * 1000L) return
         checkUpdate()
     }
 
     internal fun checkUpdate() {
-        val token = Prefs(this).githubToken ?: run {
-            update.value = UpdateUi.Error("Chưa có token GitHub: dán token ở tab Tài khoản trước")
-            return
-        }
         update.value = UpdateUi.Checking
         Prefs(this).lastUpdateCheckAt = System.currentTimeMillis()
         lifecycleScope.launch {
             update.value = try {
-                val release = withContext(Dispatchers.IO) { Updater.latest(token) }
+                val release = withContext(Dispatchers.IO) { Updater.latest() }
                 if (UpdateVersion.isNewer(release.tag, Updater.installedVersionCode(this@MainActivity))) {
                     UpdateUi.Available(release)
                 } else {
@@ -388,12 +399,11 @@ class MainActivity : ComponentActivity() {
             openSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
             return
         }
-        val token = Prefs(this).githubToken ?: return
         update.value = UpdateUi.Downloading(0)
         lifecycleScope.launch {
             try {
                 val apk = withContext(Dispatchers.IO) {
-                    Updater.download(this@MainActivity, token, release) { p -> update.value = UpdateUi.Downloading(p) }
+                    Updater.download(this@MainActivity, release) { p -> update.value = UpdateUi.Downloading(p) }
                 }
                 RunLog.event(this@MainActivity, "update_start", "from=${Updater.installedVersionCode(this@MainActivity)} to=${release.tag}")
                 withContext(Dispatchers.IO) { Updater.install(this@MainActivity, apk) }
@@ -408,5 +418,6 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val KEY_PENDING_EMAIL = "pending_email"
+        const val KEY_PENDING_CHAT = "pending_chat"
     }
 }
