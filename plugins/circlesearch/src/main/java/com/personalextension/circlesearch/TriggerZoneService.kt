@@ -236,7 +236,7 @@ class TriggerZoneService : Service() {
 }
 
 /**
- * Vùng kích hoạt vẽ theo hình đã chọn: mờ theo cài đặt, phần sáng dâng dần từ dưới lên trong lúc giữ. Giữ đủ
+ * Thanh kích hoạt vẽ theo hình đã chọn: mờ theo cài đặt, phần sáng chạy dần từ trái sang phải trong lúc giữ. Giữ đủ
  * [ZoneConfig.holdSeconds] thì gọi [onHeld]; nhấc tay hay kéo ngón ra xa trước đó thì huỷ và gọi [onReleasedEarly]
  * (CTS-UC02/BR-3, BR-4).
  */
@@ -298,10 +298,10 @@ private class ZoneView(
         canvas.drawRect(box, paint)
         val p = progress()
         if (p > 0f) {
-            // Tiến trình dâng từ dưới lên, đủ thời gian là đầy hình
+            // Tiến trình chạy từ trái sang phải, đủ thời gian là đầy hình
             paint.color = ACCENT
             paint.alpha = 220
-            canvas.drawRect(0f, h * (1 - p), w, h, paint)
+            canvas.drawRect(0f, 0f, w * p, h, paint)
         }
         canvas.restore()
     }

@@ -105,4 +105,14 @@ class ZoneGeometryTest {
         assertEquals(500, tall.rotated().widthDp)
         assertEquals(tall, tall.rotated().rotated())
     }
+
+    // SC: CTS-UC02-SC10
+    @Test
+    fun canGiua_cachTraiBangCachPhai_giuCachTren() {
+        val placed = ZoneGeometry.moveTo(ZoneConfig.DEFAULT, 10, 50, 1080, 2400, 3f)
+        val gap = ZoneGeometry.offsets(placed.centeredHorizontally(), 1080, 2400, 3f)
+        assertEquals(gap.leftDp, gap.rightDp)
+        assertEquals(170, gap.leftDp)
+        assertEquals(50, gap.topDp)
+    }
 }

@@ -40,6 +40,9 @@ data class ZoneConfig(
     /** Xoay ngang ↔ dọc quanh tâm: đổi chỗ rộng và cao */
     fun rotated(): ZoneConfig = copy(widthDp = heightDp, heightDp = widthDp).clamped()
 
+    /** Căn giữa theo chiều ngang: cách trái bằng cách phải, giữ cách trên */
+    fun centeredHorizontally(): ZoneConfig = copy(centerX = SCALE / 2).clamped()
+
     companion object {
         /** Toạ độ tâm tính theo phần vạn màn hình */
         const val SCALE = 10_000

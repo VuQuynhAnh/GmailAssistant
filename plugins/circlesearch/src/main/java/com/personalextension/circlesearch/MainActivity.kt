@@ -151,8 +151,8 @@ private fun CircleScreen(a: MainActivity) {
     val overlay = a.canOverlay()
     val notify = a.canNotify()
     val running = TriggerZoneService.running
-    val lens = ShareTargets.unavailableReason(a, ShareTargets.GOOGLE, "app Google")
-    val gemini = ShareTargets.unavailableReason(a, ShareTargets.GEMINI, "Gemini")
+    val lens = ShareTargets.lens(a)
+    val gemini = ShareTargets.gemini(a)
     // Đọc lại mỗi lần quay về màn: vừa lưu ở màn đặt vùng
     var zone by remember(a.tick.intValue) { mutableStateOf(settings.zone) }
     // Toạ độ nhập tay tính trên màn hình thật (dp, gốc ở góc trên trái)
@@ -217,11 +217,13 @@ private fun CircleScreen(a: MainActivity) {
                 DpField("Cao", zone.heightDp, Modifier.weight(1f)) { place(gap.leftDp, gap.topDp, zone.copy(heightDp = it).clamped()) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Cách trái bằng cách phải, giữ nguyên cách trên
+                OutlinedButton(onClick = { zone = zone.centeredHorizontally(); a.saveZone(zone) }) { Text("Căn giữa") }
                 OutlinedButton(onClick = { zone = zone.rotated(); a.saveZone(zone) }) {
                     Text(if (zone.widthDp > zone.heightDp) "Xoay thành dọc" else "Xoay thành ngang")
                 }
-                OutlinedButton(onClick = { a.editZone() }) { Text("Kéo thả trên màn hình") }
             }
+            OutlinedButton(onClick = { a.editZone() }, Modifier.fillMaxWidth()) { Text("Kéo thả trên màn hình") }
             LabeledSlider("Độ hiện", "${zone.alphaPercent}%", zone.alphaPercent, 0, ZoneConfig.MAX_ALPHA, 19,
                 { zone = zone.copy(alphaPercent = it) }, { a.saveZone(zone) })
             LabeledSlider("Giữ trong", "${zone.holdSeconds} giây", zone.holdSeconds, ZoneConfig.MIN_HOLD, ZoneConfig.MAX_HOLD,
@@ -234,8 +236,8 @@ private fun CircleScreen(a: MainActivity) {
         }
 
         SectionCard("Nơi tìm") {
-            InfoRow("Google Lens", lens ?: "Sẵn sàng", if (lens == null) ok else MaterialTheme.colorScheme.error)
-            InfoRow("Gemini", gemini ?: "Sẵn sàng", if (gemini == null) ok else MaterialTheme.colorScheme.error)
+            InfoRow("Google Lens", routeText(lens), if (lens is Route.Unavailable) MaterialTheme.colorScheme.error else ok)
+            InfoRow("Gemini", routeText(gemini), if (gemini is Route.Unavailable) MaterialTheme.colorScheme.error else ok)
             Text("Luôn có thêm Chia sẻ… để gửi ảnh cho app khác.", style = MaterialTheme.typography.bodySmall)
         }
 
@@ -247,6 +249,13 @@ private fun CircleScreen(a: MainActivity) {
             OutlinedButton(onClick = { a.openAppSettings() }) { Text("Mở cài đặt app") }
         }
     }
+}
+
+/** Trạng thái một nơi tìm trên màn Khoanh tìm */
+private fun routeText(route: Route): String = when (route) {
+    is Route.Share -> "Sẵn sàng"
+    is Route.Paste -> "Mở app, dán ảnh đã chép"
+    is Route.Unavailable -> route.reason
 }
 
 /**

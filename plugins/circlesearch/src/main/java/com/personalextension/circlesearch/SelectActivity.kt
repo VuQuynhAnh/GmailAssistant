@@ -97,18 +97,35 @@ class SelectActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        bar.addView(target("Google Lens", ShareTargets.GOOGLE, "app Google"))
-        bar.addView(target("Gemini", ShareTargets.GEMINI, "Gemini"))
+        bar.addView(target("Google Lens", ShareTargets.lens(this)))
+        bar.addView(target("Gemini", ShareTargets.gemini(this)))
         bar.addView(button("Chia sẻ…") { send(null) })
         return bar
     }
 
-    /** Nút gửi tới một app; app không có hay không nhận ảnh thì nút mờ, bấm vào chỉ báo lý do (CTS-UC01/BR-3) */
-    private fun target(label: String, pkg: String, name: String): View {
-        val reason = ShareTargets.unavailableReason(this, pkg, name)
-        return button(label) {
-            if (reason != null) Toast.makeText(this, "$reason. Dùng Chia sẻ… thay.", Toast.LENGTH_LONG).show() else send(pkg)
-        }.apply { if (reason != null) alpha = 0.4f }
+    /** Nút gửi tới một nơi tìm; không gửi được thì nút mờ, bấm vào chỉ báo lý do (CTS-UC01/BR-3) */
+    private fun target(label: String, route: Route): View = when (route) {
+        is Route.Share -> button(label) { send(route) }
+        is Route.Paste -> button(label) { copyAndOpen(route.pkg, label) }
+        is Route.Unavailable -> button(label) {
+            Toast.makeText(this, "${route.reason}. Dùng Chia sẻ… thay.", Toast.LENGTH_LONG).show()
+        }.apply { alpha = 0.4f }
+    }
+
+    /** App không nhận ảnh chia sẻ: chép ảnh rồi mở app để dán (CTS-UC01/BR-3) */
+    private fun copyAndOpen(pkg: String, label: String) {
+        val bitmap = screen ?: return
+        try {
+            val uri = ShareTargets.write(this, bitmap, circle?.selection)
+            if (ShareTargets.copyAndOpen(this, uri, pkg)) {
+                Toast.makeText(this, "Đã chép ảnh: giữ ô nhập trong $label rồi chọn Dán", Toast.LENGTH_LONG).show()
+                finish()
+            } else {
+                Toast.makeText(this, "Không mở được $label. Dùng Chia sẻ… thay.", Toast.LENGTH_LONG).show()
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "Không gửi được ảnh (${e.javaClass.simpleName})", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun onCircled(box: CropBox?, drew: Boolean) {
@@ -120,11 +137,11 @@ class SelectActivity : Activity() {
     }
 
     /** Chưa khoanh thì gửi cả màn hình (CTS-UC01/BR-3) */
-    private fun send(pkg: String?) {
+    private fun send(route: Route.Share?) {
         val bitmap = screen ?: return
         try {
             val uri = ShareTargets.write(this, bitmap, circle?.selection)
-            startActivity(ShareTargets.intent(uri, pkg))
+            startActivity(ShareTargets.intent(uri, route))
             finish()
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, "Không mở được app tìm kiếm. Dùng Chia sẻ… thay.", Toast.LENGTH_LONG).show()
