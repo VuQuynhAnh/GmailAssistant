@@ -14,8 +14,8 @@ object UpdateVersion {
         codeFromTag(tag)?.let { it > installedCode } ?: false
 
     fun errorMessage(httpCode: Int): String = when (httpCode) {
-        404 -> "Chưa có bản phát hành (404): repo ${Updater.RELEASE_REPO} chưa tạo, chưa để công khai, " +
-            "hoặc CI chưa đẩy bản nào (xem README, mục Cập nhật ngay trong app)."
+        // Lúc kiểm bản mới, 404 đã báo là "Chưa có bản mới"; tới đây là lúc tải tệp APK
+        404 -> "Không tìm thấy tệp trên ${Updater.RELEASE_REPO} (404). Thử lại sau."
         // GitHub cho mỗi địa chỉ mạng hỏi 60 lần/giờ khi không đăng nhập
         403, 429 -> "GitHub giới hạn số lần hỏi ($httpCode), thử lại sau ít phút."
         else -> "GitHub lỗi HTTP $httpCode. Thử lại sau."

@@ -157,7 +157,11 @@ fun UpdateBlock(a: MainActivity, update: UpdateUi) {
         UpdateUi.Idle -> OutlinedButton(onClick = { a.checkUpdate() }) { Text("Kiểm tra bản mới") }
         UpdateUi.Checking -> Text("Đang hỏi GitHub…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         is UpdateUi.UpToDate -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Đang dùng bản mới nhất", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                if (update.tag.isBlank()) "Chưa có bản mới" else "Đang dùng bản mới nhất",
+                Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             TextButton(onClick = { a.checkUpdate() }) { Text("Kiểm lại") }
         }
         is UpdateUi.Available -> {
@@ -171,8 +175,14 @@ fun UpdateBlock(a: MainActivity, update: UpdateUi) {
             LinearProgressIndicator(progress = { update.percent / 100f }, modifier = Modifier.fillMaxWidth())
         }
         UpdateUi.Installing -> Text("Đang cài. Hệ thống có thể hỏi xác nhận; cài xong app tự đóng, mở lại là bản mới.")
-        is UpdateUi.Error -> {
-            Text(update.message, color = MaterialTheme.colorScheme.error)
+        // Kiểm bản mới hỏng không ảnh hưởng việc báo thư: chữ thường, không tô đỏ
+        is UpdateUi.Error -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                update.message,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             TextButton(onClick = { a.checkUpdate() }) { Text("Thử lại") }
         }
     }

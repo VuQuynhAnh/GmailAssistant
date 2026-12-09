@@ -34,6 +34,7 @@ import java.time.LocalDateTime
 sealed class UpdateUi {
     data object Idle : UpdateUi()
     data object Checking : UpdateUi()
+    /** `tag` rỗng: GitHub chưa có bản phát hành nào, với người dùng cũng là "chưa có bản mới". */
     data class UpToDate(val tag: String) : UpdateUi()
     data class Available(val release: Updater.Release) : UpdateUi()
     data class Downloading(val percent: Int) : UpdateUi()
@@ -383,7 +384,8 @@ class MainActivity : ComponentActivity() {
                     UpdateUi.UpToDate(release.tag)
                 }
             } catch (e: Updater.GithubError) {
-                UpdateUi.Error(UpdateVersion.errorMessage(e.code))
+                // Chưa có bản phát hành công khai không phải lỗi của người dùng: báo như không có bản mới
+                if (e.code == 404) UpdateUi.UpToDate("") else UpdateUi.Error(UpdateVersion.errorMessage(e.code))
             } catch (e: IOException) {
                 UpdateUi.Error("Không kết nối được GitHub. Kiểm mạng rồi thử lại.")
             } catch (e: Exception) {
