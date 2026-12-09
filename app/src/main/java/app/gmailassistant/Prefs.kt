@@ -23,7 +23,7 @@ class Prefs(context: Context) {
         get() = sp.getInt("day_minutes", 2)
         set(v) = sp.edit().putInt("day_minutes", v).apply()
 
-    /** Giờ thông báo theo thứ (NTF-UC01/BR-1); chưa đặt thì mọi ngày 06:30–22:00. */
+    /** Giờ thông báo, dùng chung cho mọi ngày (NTF-UC01/BR-1); chưa đặt thì mọi ngày 06:30–22:00. */
     var schedule: NotifySchedule
         get() = NotifySchedule.parse(sp.getString("schedule", null))
         set(v) = sp.edit().putString("schedule", v.serialize()).apply()

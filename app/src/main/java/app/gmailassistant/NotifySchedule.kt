@@ -1,6 +1,5 @@
 package app.gmailassistant
 
-import java.time.DayOfWeek
 import java.time.LocalDateTime
 
 /** Một khung giờ trong ngày, tính bằng phút từ 00:00. [end] tối đa 1440 (hết ngày); khung không qua nửa đêm. */
@@ -26,24 +25,22 @@ data class TimeRange(val start: Int, val end: Int) {
 }
 
 /**
- * Giờ thông báo theo từng thứ trong tuần (NTF-UC01/BR-1). Mỗi thứ có 0..n khung giờ.
+ * Giờ thông báo (NTF-UC01/BR-1): 0..n khung giờ, dùng chung cho mọi ngày trong tuần.
  * - Trong khung: kiểm theo chu kỳ người dùng chọn.
  * - Ngoài khung: không kiểm, không báo. Lần kiểm đầu của khung kế tiếp báo gộp các thư còn chưa đọc.
  * Khung trùng hoặc nối nhau được gộp lại; khung sai (bắt đầu ≥ kết thúc) bị bỏ.
  */
-class NotifySchedule(days: Map<DayOfWeek, List<TimeRange>>) {
-    val days: Map<DayOfWeek, List<TimeRange>> = DayOfWeek.values().associateWith { normalize(days[it].orEmpty()) }
+class NotifySchedule(ranges: List<TimeRange>) {
+    val ranges: List<TimeRange> = normalize(ranges)
 
-    fun ranges(day: DayOfWeek): List<TimeRange> = days.getValue(day)
-
-    /** Không có khung nào cả tuần: app không bao giờ kiểm. */
-    val isEmpty: Boolean get() = days.values.all { it.isEmpty() }
+    /** Không có khung nào: app không bao giờ tự kiểm. */
+    val isEmpty: Boolean get() = ranges.isEmpty()
 
     private fun minuteOf(t: LocalDateTime) = t.hour * 60 + t.minute
 
     fun isActive(now: LocalDateTime): Boolean = currentRange(now) != null
 
-    fun currentRange(now: LocalDateTime): TimeRange? = ranges(now.dayOfWeek).firstOrNull { minuteOf(now) in it }
+    fun currentRange(now: LocalDateTime): TimeRange? = ranges.firstOrNull { minuteOf(now) in it }
 
     /** Lúc khung đang chứa [now] kết thúc; ngoài khung → `null`. */
     fun currentEnd(now: LocalDateTime): LocalDateTime? =
@@ -53,14 +50,11 @@ class NotifySchedule(days: Map<DayOfWeek, List<TimeRange>>) {
     fun currentStart(now: LocalDateTime): LocalDateTime? =
         currentRange(now)?.let { now.toLocalDate().atStartOfDay().plusMinutes(it.start.toLong()) }
 
-    /** Đầu khung kế tiếp sau [now] (tìm trong 8 ngày tới); lịch trống → `null`. */
+    /** Đầu khung kế tiếp sau [now], hôm nay hoặc ngày mai; lịch trống → `null`. */
     fun nextStart(now: LocalDateTime): LocalDateTime? {
-        for (d in 0L..7L) {
-            val date = now.toLocalDate().plusDays(d)
-            for (r in ranges(date.dayOfWeek)) {
-                val start = date.atStartOfDay().plusMinutes(r.start.toLong())
-                if (start.isAfter(now)) return start
-            }
+        for (d in 0L..1L) {
+            val day = now.toLocalDate().plusDays(d).atStartOfDay()
+            ranges.map { day.plusMinutes(it.start.toLong()) }.firstOrNull { it.isAfter(now) }?.let { return it }
         }
         return null
     }
@@ -74,34 +68,12 @@ class NotifySchedule(days: Map<DayOfWeek, List<TimeRange>>) {
         return if (isActive(candidate)) candidate else nextStart(now)
     }
 
-    fun withDay(day: DayOfWeek, ranges: List<TimeRange>): NotifySchedule = NotifySchedule(days + (day to ranges))
+    /** `HH:mm-HH:mm,…`; không có khung nào ghi [EMPTY] để phân biệt với "chưa lưu" (dùng mặc định). */
+    fun serialize(): String =
+        if (isEmpty) EMPTY else ranges.joinToString(",") { "${TimeRange.hm(it.start)}-${TimeRange.hm(it.end)}" }
 
-    /** Chép các khung của [from] sang [targets] (vd áp cho T2–T6). */
-    fun copyDay(from: DayOfWeek, targets: Collection<DayOfWeek>): NotifySchedule =
-        NotifySchedule(days + targets.associateWith { ranges(from) })
-
-    /** Mỗi thứ một phần `số_thứ_ISO=HH:mm-HH:mm,…`, nối bằng `;`. */
-    fun serialize(): String = DayOfWeek.values().joinToString(";") { d ->
-        "${d.value}=" + ranges(d).joinToString(",") { "${TimeRange.hm(it.start)}-${TimeRange.hm(it.end)}" }
-    }
-
-    /** Tóm tắt gọn, gộp các ngày liền nhau giống nhau: "T2–T6: 07:00–22:00 · T7, CN: nghỉ". */
-    fun describe(): String {
-        val runs = mutableListOf<MutableList<DayOfWeek>>()
-        for (d in DayOfWeek.values()) {
-            val last = runs.lastOrNull()
-            if (last != null && ranges(last.first()) == ranges(d)) last.add(d) else runs.add(mutableListOf(d))
-        }
-        return runs.joinToString(" · ") { run ->
-            val label = when (run.size) {
-                1 -> dayLabel(run[0])
-                2 -> "${dayLabel(run[0])}, ${dayLabel(run[1])}"
-                else -> "${dayLabel(run.first())}–${dayLabel(run.last())}"
-            }
-            val r = ranges(run[0])
-            "$label: " + if (r.isEmpty()) "nghỉ" else r.joinToString(", ") { it.format() }
-        }
-    }
+    fun describe(): String =
+        if (isEmpty) "Chưa đặt giờ nào: app không kiểm thư" else "Mỗi ngày " + ranges.joinToString(", ") { it.format() }
 
     /** Dòng trạng thái cho tab Tổng quan: đang trong giờ tới mấy giờ, hoặc ngoài giờ thì khi nào kiểm lại. */
     fun statusText(now: LocalDateTime): String {
@@ -112,36 +84,38 @@ class NotifySchedule(days: Map<DayOfWeek, List<TimeRange>>) {
 
     private fun clock(t: LocalDateTime, now: LocalDateTime): String {
         val hm = TimeRange.hm(t.hour * 60 + t.minute)
-        return when (t.toLocalDate()) {
-            now.toLocalDate() -> hm
-            now.toLocalDate().plusDays(1) -> "$hm ngày mai"
-            else -> "$hm ${dayLabel(t.dayOfWeek)}"
-        }
+        return if (t.toLocalDate() == now.toLocalDate()) hm else "$hm ngày mai"
     }
 
-    override fun equals(other: Any?): Boolean = other is NotifySchedule && other.days == days
+    override fun equals(other: Any?): Boolean = other is NotifySchedule && other.ranges == ranges
 
-    override fun hashCode(): Int = days.hashCode()
+    override fun hashCode(): Int = ranges.hashCode()
 
     companion object {
+        private const val EMPTY = "none"
+
         /** Mặc định giữ như lịch cũ: mọi ngày 06:30–22:00. */
-        val DEFAULT = NotifySchedule(DayOfWeek.values().associateWith { listOf(TimeRange(390, 1320)) })
+        val DEFAULT = NotifySchedule(listOf(TimeRange(390, 1320)))
 
-        fun dayLabel(d: DayOfWeek): String = if (d == DayOfWeek.SUNDAY) "CN" else "T${d.value + 1}"
-
-        /** Chưa lưu → [DEFAULT]; phần hỏng thì bỏ phần đó. */
+        /**
+         * Chưa lưu → [DEFAULT]; phần hỏng thì bỏ phần đó. Bản trước lưu theo thứ (`1=…;2=…`): lấy khung của
+         * ngày đầu tiên (từ thứ Hai) có giờ, để người đã đặt lịch không bị trả về mặc định.
+         */
         fun parse(text: String?): NotifySchedule {
             if (text.isNullOrBlank()) return DEFAULT
-            val days = mutableMapOf<DayOfWeek, List<TimeRange>>()
-            for (part in text.split(";")) {
-                val day = part.substringBefore("=").trim().toIntOrNull()?.takeIf { it in 1..7 }?.let { DayOfWeek.of(it) } ?: continue
-                days[day] = part.substringAfter("=", "").split(",").mapNotNull { r ->
+            if (text == EMPTY) return NotifySchedule(emptyList())
+            val body = if ("=" in text) {
+                text.split(";").map { it.substringAfter("=", "") }.firstOrNull { it.isNotBlank() }.orEmpty()
+            } else {
+                text
+            }
+            return NotifySchedule(
+                body.split(",").mapNotNull { r ->
                     val s = TimeRange.parseMinute(r.substringBefore("-"))
                     val e = TimeRange.parseMinute(r.substringAfter("-", ""))
                     if (s != null && e != null) TimeRange(s, e) else null
-                }
-            }
-            return NotifySchedule(days)
+                },
+            )
         }
 
         private fun normalize(ranges: List<TimeRange>): List<TimeRange> {

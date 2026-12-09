@@ -97,7 +97,7 @@ Mở **Gmail Assistant**. Lần đầu app vào thẳng tab **Hướng dẫn**: 
 3. Cấp quyền: thông báo, báo thức chính xác, bỏ tối ưu pin (mỗi dòng có nút Cấp).
 4. **Mở cài đặt app** → trong ColorOS cho phép chạy nền và tự khởi động; khoá thẻ Gmail Assistant ở màn đa nhiệm.
 5. Bật thông báo nổi / màn khoá của kênh **Thư mới** (ColorOS hay tắt sẵn) → **Gửi thử**.
-6. **Bật theo dõi**. Chỉnh giờ thông báo theo thứ ở tab **Tài khoản** nếu cần. Tuỳ chọn: thêm tiện ích, lưu token để cập nhật trong app.
+6. **Bật theo dõi**. Chỉnh giờ thông báo ở tab **Tài khoản** nếu cần. Tuỳ chọn: thêm tiện ích, lưu token để cập nhật trong app.
 
 | Mã lỗi khi thêm tài khoản | Nghĩa | Xử lý |
 |---|---|---|
@@ -113,7 +113,7 @@ Mở **Gmail Assistant**. Lần đầu app vào thẳng tab **Hướng dẫn**: 
 | Tab | Nội dung |
 |---|---|
 | Tổng quan | Bật/tắt theo dõi, đang trong hay ngoài giờ thông báo, việc cần xử lý, **lần kiểm gần nhất**, lần kế tiếp, Kiểm ngay, phiên bản + **Cập nhật** |
-| Tài khoản | Tài khoản (Cấp lại quyền, Xoá, Thêm), **giờ thông báo theo thứ**, chu kỳ và chế độ A/B, quyền và thông báo thử, token cập nhật, Xuất CSV nhật ký |
+| Tài khoản | Tài khoản (Cấp lại quyền, Xoá, Thêm), **giờ thông báo**, chu kỳ và chế độ A/B, quyền và thông báo thử, token cập nhật, Xuất CSV nhật ký |
 | Hướng dẫn | Các bước thiết lập quan trọng kèm nút mở thẳng trang cần làm, tự đánh dấu bước đã xong |
 
 Giao diện theo Material You: Android 12+ lấy màu theo hình nền, cả trong app và tiện ích.
@@ -142,7 +142,7 @@ Nhật ký không ghi địa chỉ email, người gửi, tiêu đề hay token;
 
 ## Giờ thông báo
 
-- Đặt theo từng thứ, mỗi thứ một hay nhiều khung giờ (tab Tài khoản). Mặc định mọi ngày 06:30–22:00.
+- Một hay nhiều khung giờ, dùng chung cho mọi ngày (tab Tài khoản). Mặc định 06:30–22:00.
 - Trong khung: mục tiêu kiểm mỗi 1 hoặc 2 phút (chọn trong app).
 - Ngoài khung: không kiểm, không báo. Đầu khung kế tiếp app kiểm ngay và báo gộp thư chưa đọc, chỉ kêu một lần.
 
@@ -167,7 +167,7 @@ Bẫy giao diện (Compose, Kotlin 2.x bật strong skipping):
 
 | File | Việc |
 |---|---|
-| `NotifySchedule.kt` | Giờ thông báo theo thứ, lần kiểm kế tiếp |
+| `NotifySchedule.kt` | Giờ thông báo, lần kiểm kế tiếp |
 | `AlarmScheduler.kt`, `CheckReceiver.kt` | Chuỗi báo thức chính xác (chế độ A) |
 | `DayService.kt` | Dịch vụ nền trong giờ thông báo (chế độ B) |
 | `RecoveryReceiver.kt`, `WatchdogWorker.kt` | Đặt lại lịch sau khởi động lại, cập nhật, chuỗi đứt |

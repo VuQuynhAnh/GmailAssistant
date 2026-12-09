@@ -99,7 +99,7 @@ fun GuideTab(a: MainActivity, go: (Tab) -> Unit) {
             } else {
                 Button(onClick = { a.setEnabled(true) }) { Text("Bật theo dõi") }
             }
-            Text("Giờ thông báo theo từng thứ chỉnh ở tab Tài khoản.", style = MaterialTheme.typography.bodySmall)
+            Text("Giờ thông báo (mặc định 06:30–22:00) chỉnh ở tab Tài khoản.", style = MaterialTheme.typography.bodySmall)
         }
 
         Step(7, "Tiện ích màn hình chính (tuỳ chọn)", widget) {

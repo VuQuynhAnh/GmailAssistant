@@ -1,14 +1,10 @@
 package app.gmailassistant.ui
 
 import android.app.TimePickerDialog
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -24,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.gmailassistant.AlarmScheduler
@@ -35,11 +30,9 @@ import app.gmailassistant.NotifySchedule
 import app.gmailassistant.Prefs
 import app.gmailassistant.ResultText
 import app.gmailassistant.TimeRange
-import java.time.DayOfWeek
-import java.time.LocalDate
 
 /**
- * Tài khoản và mọi cài đặt: danh sách tài khoản, giờ thông báo theo thứ, cách kiểm thư, quyền & thông báo,
+ * Tài khoản và mọi cài đặt: danh sách tài khoản, giờ thông báo, cách kiểm thư, quyền & thông báo,
  * token cập nhật app, xuất nhật ký đo.
  */
 @Composable
@@ -184,50 +177,24 @@ fun AccountsTab(a: MainActivity) {
 }
 
 /**
- * Giờ thông báo theo từng thứ (NTF-UC01/BR-1): chọn thứ, sửa các khung giờ của thứ đó, chép sang ngày khác.
- * Mỗi thay đổi lưu ngay; ngoài các khung giờ app không kiểm và không báo.
+ * Giờ thông báo (NTF-UC01/BR-1): các khung giờ dùng chung cho mọi ngày. Mỗi thay đổi lưu ngay;
+ * ngoài các khung giờ app không kiểm và không báo.
  */
 @Composable
 private fun ScheduleCard(a: MainActivity, schedule: NotifySchedule) {
-    var day by remember { mutableStateOf(LocalDate.now().dayOfWeek) }
-    val ranges = schedule.ranges(day)
-    val label = NotifySchedule.dayLabel(day)
+    val ranges = schedule.ranges
 
     // Chọn giờ bằng hộp chọn giờ của hệ thống, kiểu 24 giờ
     fun pick(minute: Int, onPicked: (Int) -> Unit) {
         TimePickerDialog(a, { _, h, m -> onPicked(h * 60 + m) }, (minute % 1440) / 60, minute % 60, true).show()
     }
 
-    fun save(newRanges: List<TimeRange>) = a.setSchedule(schedule.withDay(day, newRanges))
+    fun save(newRanges: List<TimeRange>) = a.setSchedule(NotifySchedule(newRanges))
 
     SectionCard("Giờ thông báo") {
-        Text(schedule.describe(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            DayOfWeek.values().forEach { d ->
-                val selected = d == day
-                val off = schedule.ranges(d).isEmpty()
-                Box(
-                    Modifier.weight(1f).aspectRatio(1f).clip(CircleShape)
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
-                        )
-                        .clickable { day = d },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        NotifySchedule.dayLabel(d),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = when {
-                            selected -> MaterialTheme.colorScheme.onPrimary
-                            off -> MaterialTheme.colorScheme.outline
-                            else -> MaterialTheme.colorScheme.onSurface
-                        },
-                    )
-                }
-            }
-        }
-
-        if (ranges.isEmpty()) Text("$label: nghỉ, không kiểm và không báo", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Áp dụng cho mọi ngày trong tuần.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (ranges.isEmpty()) Text("Chưa có khung giờ nào: app không tự kiểm thư", color = MaterialTheme.colorScheme.error)
         ranges.forEachIndexed { i, r ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = {
@@ -252,27 +219,15 @@ private fun ScheduleCard(a: MainActivity, schedule: NotifySchedule) {
                 TextButton(onClick = { save(ranges.filterIndexed { j, _ -> j != i }) }) { Text("Xoá") }
             }
         }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                // Khung mới cách khung cuối một giờ; khung chạm nhau sẽ bị gộp làm một
-                val start = (ranges.lastOrNull()?.end ?: (6 * 60)) + 60
-                if (start >= 1440) {
-                    a.say("$label không còn chỗ cho khung mới, sửa giờ của khung cuối")
-                } else {
-                    save(ranges + TimeRange(start, minOf(start + 60, 1440)))
-                }
-            }) { Text("+ Thêm khung giờ") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = {
-                val weekdays = listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
-                a.setSchedule(schedule.copyDay(day, weekdays))
-            }) { Text("Chép $label sang T2–T6") }
-            TextButton(onClick = { a.setSchedule(schedule.copyDay(day, DayOfWeek.values().toList())) }) {
-                Text("Chép sang mọi ngày")
+        OutlinedButton(onClick = {
+            // Khung mới cách khung cuối một giờ; khung chạm nhau sẽ bị gộp làm một
+            val start = (ranges.lastOrNull()?.end ?: (6 * 60)) + 60
+            if (start >= 1440) {
+                a.say("Không còn chỗ cho khung mới, sửa giờ của khung cuối")
+            } else {
+                save(ranges + TimeRange(start, minOf(start + 60, 1440)))
             }
-        }
+        }) { Text("+ Thêm khung giờ") }
         Text(
             "Ngoài giờ thông báo app không kiểm và không báo; vào giờ, app kiểm ngay và báo gộp thư chưa đọc một lần.",
             style = MaterialTheme.typography.bodySmall,

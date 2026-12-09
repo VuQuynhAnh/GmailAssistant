@@ -5,18 +5,16 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.DayOfWeek
 import java.time.LocalDateTime
 
 class NotifyScheduleTest {
     // 2026-12-07 là thứ Hai
     private fun at(day: Int, h: Int, m: Int) = LocalDateTime.of(2026, 12, day, h, m)
     private val MON = 7
-    private val FRI = 11
     private val SAT = 12
 
-    /** T2–T6: 07:00–12:00 và 13:00–22:00; T7, CN nghỉ. */
-    private val work = NotifySchedule.parse("1=07:00-12:00,13:00-22:00;2=07:00-12:00,13:00-22:00;3=07:00-12:00,13:00-22:00;4=07:00-12:00,13:00-22:00;5=07:00-12:00,13:00-22:00;6=;7=")
+    /** Mọi ngày: 07:00–12:00 và 13:00–22:00. */
+    private val work = NotifySchedule(listOf(TimeRange(420, 720), TimeRange(780, 1320)))
 
     @Test
     fun `mặc định như lịch cũ - mọi ngày 06h30 đến 22h00`() {
@@ -26,6 +24,14 @@ class NotifyScheduleTest {
         assertTrue(d.isActive(at(MON, 6, 30)))
         assertTrue(d.isActive(at(SAT, 21, 59)))
         assertFalse(d.isActive(at(SAT, 22, 0)))
+    }
+
+    @Test
+    fun `cùng khung giờ cho mọi ngày, kể cả cuối tuần`() {
+        // SC: NTF-UC01-SC6
+        assertTrue(work.isActive(at(SAT, 10, 0)))
+        assertTrue(work.isActive(at(MON, 10, 0)))
+        assertFalse(work.isActive(at(SAT, 12, 30)))
     }
 
     @Test
@@ -43,17 +49,8 @@ class NotifyScheduleTest {
     }
 
     @Test
-    fun `cuối tuần nghỉ thì nhảy sang thứ Hai`() {
-        // SC: NTF-UC01-SC6
-        assertFalse(work.isActive(at(SAT, 10, 0)))
-        assertEquals(at(14, 7, 0), work.nextCheck(at(FRI, 21, 59), 2))
-        assertEquals(at(14, 7, 0), work.nextStart(at(SAT, 10, 0)))
-    }
-
-    @Test
     fun `khung tới 24h00 nối sang 00h00 hôm sau không bị ngắt`() {
-        val s = NotifySchedule.DEFAULT.withDay(DayOfWeek.MONDAY, listOf(TimeRange(1200, 1440)))
-            .withDay(DayOfWeek.TUESDAY, listOf(TimeRange(0, 60)))
+        val s = NotifySchedule(listOf(TimeRange(0, 60), TimeRange(1200, 1440)))
         assertEquals(at(MON + 1, 0, 1), s.nextCheck(at(MON, 23, 59), 2))
     }
 
@@ -66,34 +63,32 @@ class NotifyScheduleTest {
 
     @Test
     fun `khung trùng hoặc nối nhau được gộp, khung sai bị bỏ`() {
-        val s = NotifySchedule.DEFAULT.withDay(
-            DayOfWeek.MONDAY,
+        val s = NotifySchedule(
             listOf(TimeRange(600, 720), TimeRange(420, 600), TimeRange(700, 800), TimeRange(900, 900), TimeRange(1000, 900)),
         )
-        assertEquals(listOf(TimeRange(420, 800)), s.ranges(DayOfWeek.MONDAY))
+        assertEquals(listOf(TimeRange(420, 800)), s.ranges)
     }
 
     @Test
     fun `lịch trống thì không có lần kiểm nào`() {
-        val empty = NotifySchedule(emptyMap())
+        val empty = NotifySchedule(emptyList())
         assertTrue(empty.isEmpty)
         assertNull(empty.nextCheck(at(MON, 10, 0), 2))
     }
 
     @Test
-    fun `lưu rồi đọc lại, phần hỏng bị bỏ`() {
+    fun `lưu rồi đọc lại, phần hỏng bị bỏ, xoá hết khung vẫn giữ là trống`() {
         assertEquals(work, NotifySchedule.parse(work.serialize()))
-        val broken = NotifySchedule.parse("1=07:00-25:00,08:00-09:00;x=1;9=07:00-08:00")
-        assertEquals(listOf(TimeRange(480, 540)), broken.ranges(DayOfWeek.MONDAY))
-        assertEquals(emptyList<TimeRange>(), broken.ranges(DayOfWeek.TUESDAY))
+        val empty = NotifySchedule(emptyList())
+        assertEquals(empty, NotifySchedule.parse(empty.serialize()))
+        assertEquals(listOf(TimeRange(480, 540)), NotifySchedule.parse("07:00-25:00,08:00-09:00,xx").ranges)
     }
 
     @Test
-    fun `chép khung sang các ngày khác`() {
-        val s = NotifySchedule(emptyMap()).withDay(DayOfWeek.MONDAY, listOf(TimeRange(420, 1320)))
-            .copyDay(DayOfWeek.MONDAY, listOf(DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY))
-        assertEquals(listOf(TimeRange(420, 1320)), s.ranges(DayOfWeek.WEDNESDAY))
-        assertEquals(emptyList<TimeRange>(), s.ranges(DayOfWeek.THURSDAY))
+    fun `lịch theo thứ đã lưu ở bản trước được chuyển sang khung của ngày đầu tiên có giờ`() {
+        val old = NotifySchedule.parse("1=;2=07:00-12:00,13:00-22:00;3=07:00-22:00;4=;5=;6=;7=")
+        assertEquals(work, old)
+        assertTrue(NotifySchedule.parse("1=;2=;3=;4=;5=;6=;7=").isEmpty)
     }
 
     @Test
@@ -102,14 +97,13 @@ class NotifyScheduleTest {
         assertEquals("Trong giờ thông báo, tới 12:00", work.statusText(at(MON, 9, 0)))
         assertEquals("Ngoài giờ thông báo, kiểm lại lúc 13:00", work.statusText(at(MON, 12, 30)))
         assertEquals("Ngoài giờ thông báo, kiểm lại lúc 07:00 ngày mai", work.statusText(at(MON, 23, 0)))
-        assertEquals("Ngoài giờ thông báo, kiểm lại lúc 07:00 T2", work.statusText(at(SAT, 10, 0)))
-        assertEquals("Chưa đặt giờ thông báo nào", NotifySchedule(emptyMap()).statusText(at(MON, 9, 0)))
+        assertEquals("Chưa đặt giờ thông báo nào", NotifySchedule(emptyList()).statusText(at(MON, 9, 0)))
     }
 
     @Test
-    fun `tóm tắt gộp các ngày liền nhau giống nhau`() {
-        assertEquals("T2–T6: 07:00–12:00, 13:00–22:00 · T7, CN: nghỉ", work.describe())
-        assertEquals("T2–CN: 06:30–22:00", NotifySchedule.DEFAULT.describe())
+    fun `tóm tắt các khung giờ`() {
+        assertEquals("Mỗi ngày 07:00–12:00, 13:00–22:00", work.describe())
+        assertEquals("Chưa đặt giờ nào: app không kiểm thư", NotifySchedule(emptyList()).describe())
         assertEquals("00:00–24:00", TimeRange(0, 1440).format())
     }
 }
