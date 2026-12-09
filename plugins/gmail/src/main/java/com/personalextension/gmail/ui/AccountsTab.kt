@@ -75,7 +75,7 @@ fun AccountsTab(a: MainActivity) {
                 ) {
                     AccountDot(ResultText.accountStatus(outcome, reauth))
                     Text(email, Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.Medium)
-                    Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
+                    MoreDots()
                 }
             }
             if (rows.isNotEmpty()) StatusLegend()

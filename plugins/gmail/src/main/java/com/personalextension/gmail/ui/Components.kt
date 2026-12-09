@@ -2,6 +2,7 @@ package com.personalextension.gmail.ui
 
 import com.personalextension.core.ui.SectionCard
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.RichTooltip
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.personalextension.core.ui.StatusDot
 import com.personalextension.gmail.AccountStatus
 import com.personalextension.gmail.Prefs
@@ -53,7 +55,7 @@ fun Choice(label: String, selected: Boolean, hint: String? = null, onClick: () -
     Row(verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected = selected, onClick = onClick)
         Text(label)
-        if (hint != null) NoticeMark("!", label, hint, MaterialTheme.colorScheme.primary)
+        if (hint != null) HelpMark(label, hint)
     }
 }
 
@@ -121,7 +123,7 @@ fun AuthErrorCard(message: String, onDismiss: () -> Unit) =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NoticeMark(mark: String, title: String, text: String, color: Color) {
+private fun HelpMark(title: String, text: String) {
     // Giữ chú thích tới khi bấm ra ngoài, vì câu dài cần thời gian đọc
     val state = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
@@ -130,12 +132,20 @@ private fun NoticeMark(mark: String, title: String, text: String, color: Color) 
         tooltip = { RichTooltip(title = { Text(title) }) { Text(text) } },
         state = state,
     ) {
-        Text(
-            mark,
-            Modifier.clickable { scope.launch { state.show() } }.padding(horizontal = 8.dp),
-            color = color,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
+        // Icon tròn viền có dấu hỏi, vùng bấm rộng hơn icon cho dễ chạm
+        val color = MaterialTheme.colorScheme.primary
+        Box(Modifier.clickable { scope.launch { state.show() } }.padding(8.dp)) {
+            Box(Modifier.size(18.dp).border(1.5.dp, color, CircleShape), contentAlignment = Alignment.Center) {
+                Text("?", color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** Dấu ba chấm dọc cuối dòng tài khoản: bấm dòng để xem chi tiết và thao tác. */
+@Composable
+fun MoreDots() {
+    Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        repeat(3) { Box(Modifier.size(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant)) }
     }
 }

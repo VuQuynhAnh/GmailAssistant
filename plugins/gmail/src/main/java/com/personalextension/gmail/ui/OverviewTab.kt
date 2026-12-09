@@ -123,8 +123,7 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
                     ResultText.notifiedText(o)?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text("›", Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.titleLarge)
+                    MoreDots()
                 }
             }
             if (enabled) InfoRow("Lần kiểm kế tiếp", formatTime(next))
