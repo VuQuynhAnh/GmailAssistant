@@ -19,6 +19,13 @@
     <queries>
         <package android:name="com.google.android.gm" />
         <package android:name="com.google.android.apps.dynamite" />
+        <package android:name="com.android.chrome" />
+        <!-- Tìm trình duyệt mặc định để mở thư trên Gmail web (nút Xem thư) -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <application>

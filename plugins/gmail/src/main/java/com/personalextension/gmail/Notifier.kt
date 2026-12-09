@@ -14,6 +14,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import java.time.LocalDateTime
@@ -27,6 +28,7 @@ object Notifier {
     private const val CH_STATUS = "status"
     const val SERVICE_ID = 1
     private const val GMAIL_PACKAGE = "com.google.android.gm"
+    private const val CHROME_PACKAGE = "com.android.chrome"
     private const val TAG_MAIL = "mail"
     private const val TAG_SUMMARY = "mail-summary"
     private const val TAG_BLOCKED = "admin-blocked"
@@ -122,7 +124,7 @@ object Notifier {
                 .setPublicVersion(publicVersion(context, "Có tin Chat mới", email))
                 .setGroup(group)
                 .setGroupAlertBehavior(if (batch) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_ALL)
-                .setContentIntent(openPackage(context, m.msg.name.hashCode(), *apps))
+                .setContentIntent(openPackage(context, m.msg.name.hashCode(), false, *apps))
                 .setAutoCancel(true)
                 .build()
             nm.notify(TAG_CHAT, "$email|${m.msg.name}".hashCode(), n)
@@ -180,10 +182,16 @@ object Notifier {
             .setGroup(group)
             // Trong nhóm: thư lẻ im lặng khi báo gộp, để tóm tắt kêu thay
             .setGroupAlertBehavior(if (silent) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_ALL)
-            .setContentIntent(openPackage(context, messageId.hashCode(), GMAIL_PACKAGE))
+            .setContentIntent(openPackage(context, messageId.hashCode(), true, GMAIL_PACKAGE))
             .setAutoCancel(true)
-            .build()
-        nm.notify(TAG_MAIL, "$email|$messageId".hashCode(), n)
+        MailText.webUrl(email, messageId)?.let { url ->
+            val view = PendingIntent.getActivity(
+                context, "$email|$messageId|web".hashCode(), browserIntent(context, url),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            n.addAction(Notification.Action.Builder(Icon.createWithResource(context, R.drawable.gmail_ic_notify), "Xem thư", view).build())
+        }
+        nm.notify(TAG_MAIL, "$email|$messageId".hashCode(), n.build())
         return true
     }
 
@@ -221,7 +229,7 @@ object Notifier {
             .setGroup(group)
             .setGroupSummary(true)
             .setGroupAlertBehavior(if (alert) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_CHILDREN)
-            .setContentIntent(openPackage(context, group.hashCode(), *apps))
+            .setContentIntent(openPackage(context, group.hashCode(), !chat, *apps))
             .setAutoCancel(true)
             .build()
         nm.notify(if (chat) TAG_CHAT_SUMMARY else TAG_SUMMARY, email.hashCode(), summary)
@@ -257,14 +265,37 @@ object Notifier {
     private fun chatApps(context: Context): Array<String> =
         if (Prefs(context).chatOpensGmail) arrayOf(GMAIL_PACKAGE, CHAT_PACKAGE) else arrayOf(CHAT_PACKAGE, GMAIL_PACKAGE)
 
-    /** Mở app đầu tiên trong [pkgs] có trên máy (NTF-UC01/BR-6); không có app nào thì mở Gmail Assistant. */
-    private fun openPackage(context: Context, requestCode: Int, vararg pkgs: String): PendingIntent {
+    /**
+     * Mở app đầu tiên trong [pkgs] có trên máy (NTF-UC01/BR-6); không có app nào thì mở Gmail Assistant.
+     * [fresh]: mở app từ đầu (bỏ màn đang xem dở) để Gmail hiện danh sách thư có thư mới trên cùng, thay vì mở lại
+     * thư người dùng xem lần trước.
+     */
+    private fun openPackage(context: Context, requestCode: Int, fresh: Boolean, vararg pkgs: String): PendingIntent {
         val open = pkgs.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
+            ?.apply { if (fresh) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) }
             ?: Intent(context, MainActivity::class.java)
         return PendingIntent.getActivity(
             context, requestCode, open,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+    }
+
+    /**
+     * Mở link Gmail web bằng trình duyệt (NTF-UC01/BR-6). Phải chỉ đích danh trình duyệt: để Android tự chọn thì link
+     * mail.google.com bị chuyển sang app Gmail và app chỉ mở hộp thư đến. Dùng trình duyệt mặc định; chưa chọn mặc
+     * định thì Chrome; không có cả hai thì để Android chọn.
+     */
+    private fun browserIntent(context: Context, url: String): Intent {
+        val pm = context.packageManager
+        val probe = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
+        val default = pm.resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            // "android" là hộp chọn app khi chưa có trình duyệt mặc định
+            ?.takeIf { it != "android" && it != GMAIL_PACKAGE }
+        val browser = default ?: CHROME_PACKAGE.takeIf { pm.getLaunchIntentForPackage(it) != null }
+        return Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .apply { if (browser != null) setPackage(browser) }
     }
 
     /** Tài khoản cần cấp lại quyền: chỉ làm được trong app, nên báo một lần để người dùng mở app. */

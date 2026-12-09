@@ -48,4 +48,20 @@ class MailTextTest {
         assertEquals("không đổi", MailText.decodeEntities("không đổi"))
         assertEquals("&unknown; &#;", MailText.decodeEntities("&unknown; &#;"))
     }
+
+    @Test
+    fun `link Gmail web mở đúng thư của đúng tài khoản`() {
+        assertEquals(
+            "https://mail.google.com/mail/?authuser=an.nguyen%2Bwork%40example.com#all/18c2f0a1b2c3d4e5",
+            MailText.webUrl("an.nguyen+work@example.com", "18c2f0a1b2c3d4e5"),
+        )
+    }
+
+    @Test
+    fun `id thư rỗng hoặc lạ thì không dựng link`() {
+        assertNull(MailText.webUrl("a@example.com", ""))
+        assertNull(MailText.webUrl("a@example.com", "test"))
+        assertNull(MailText.webUrl("a@example.com", "18c2/../x"))
+        assertNull(MailText.webUrl("", "18c2f0a1b2c3d4e5"))
+    }
 }

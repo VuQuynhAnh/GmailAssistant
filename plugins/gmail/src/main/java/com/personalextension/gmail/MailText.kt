@@ -40,4 +40,15 @@ object MailText {
             }
         }
     }
+
+    /**
+     * Link Gmail web mở đúng một thư (NTF-UC01/BR-6): app Gmail Android không cho app khác mở thẳng một thư, nên nút
+     * "Xem thư" mở link này bằng trình duyệt. `authuser` chọn đúng tài khoản khi trình duyệt đăng nhập nhiều tài khoản.
+     * [messageId] là id thư của Gmail API (chuỗi hex). Thiếu địa chỉ hoặc id không phải hex (vd thông báo thử) → `null`.
+     */
+    fun webUrl(email: String, messageId: String): String? {
+        if (email.isBlank() || messageId.isEmpty() || !messageId.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+        return "https://mail.google.com/mail/?authuser=" + java.net.URLEncoder.encode(email, "UTF-8") + "#all/" + messageId
+    }
 }
+
