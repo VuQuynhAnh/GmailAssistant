@@ -189,12 +189,17 @@ Cách dùng: giữ ngón tay trên vùng kích hoạt khoảng 4 giây (máy run
 bấm **Bắt đầu** trên hộp thoại chụp của Android (Android 14 trở lên hỏi mỗi lần) → ảnh màn hình hiện lên, khoanh quanh
 thứ cần tìm → chọn **Google Lens**, **Gemini** hoặc **Chia sẻ…** (khoanh nét mới là thay nét cũ). Không khoanh mà bấm thì gửi cả màn hình.
 
+- **Gemini:** ảnh gửi thẳng tới Gemini (app Gemini, hoặc Gemini trong app Google). Máy không có chỗ nào nhận ảnh cho
+  Gemini thì app chép ảnh vào bộ nhớ tạm rồi mở Gemini: giữ ô nhập, chọn **Dán**. Thẻ "Nơi tìm" ở màn Khoanh tìm cho
+  biết Lens, Gemini đang ở trạng thái nào.
+
 - **Cài lần đầu:** mở tiện ích Khoanh tìm → bật **Vùng kích hoạt** → cho phép "Hiển thị trên ứng dụng khác" và thông báo
   (Android bắt buộc thông báo thường trực "Khoanh tìm đang sẵn sàng" để giữ vùng).
 - **Bấm Bắt đầu mà không chụp được:** app báo "Android không cho chụp màn hình: <lý do>". Gửi nguyên câu đó (hoặc thẻ
   Lỗi gần nhất nếu app bị đóng) cho người sửa.
 - **Đặt thanh:** màn Khoanh tìm → hình **Thanh dài** hoặc **Chữ nhật**, ô **Cách trái**, **Cách trên**, **Rộng**, **Cao** (dp, gốc toạ độ ở góc trên trái màn
   hình; gõ số rồi bấm Xong). Rộng, cao 12–600dp; đổi cỡ giữ nguyên góc trên trái. **Xoay thành dọc/ngang** đổi rộng và cao.
+  **Căn giữa** dời thanh ra giữa theo chiều ngang (cách trái bằng cách phải). Lúc giữ, phần sáng chạy từ trái sang phải.
   **Kéo thả trên màn hình**: kéo thanh để dời, kéo nút tròn ở góc để đổi cỡ, **Xoay**, **Lưu**. Độ hiện 0–100%, giữ 1–6
   giây. Mặc định thanh mờ 15% 20×120dp sát mép phải ở 35% chiều cao, giữ 4 giây.
 - **Chạm xuyên qua thanh:** chạm nhanh vào thanh thì thanh biến mất 3 giây, chạm lại là tới app bên dưới (cú chạm
