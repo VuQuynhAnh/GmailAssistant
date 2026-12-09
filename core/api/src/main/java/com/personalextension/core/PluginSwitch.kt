@@ -4,7 +4,7 @@ import android.content.Context
 
 /**
  * Tiện ích đang bật hay tắt (PLG-UC01). Mới cài thì mọi tiện ích đều bật. Chỉ app chủ đổi trạng thái; tiện ích
- * đọc để không tự chạy lại khi đã bị tắt (vd không bật lại icon của mình).
+ * đọc để không tự chạy lại khi đã bị tắt.
  */
 object PluginSwitch {
     private const val PREFS = "pex_plugins"

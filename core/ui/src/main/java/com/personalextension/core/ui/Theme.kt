@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-/** Máy Android 11 trở xuống không có màu theo hình nền: dùng bảng màu xanh của icon. */
+/** Máy Android 11 trở xuống không có màu theo hình nền: dùng bảng màu xanh cố định. */
 private val FallbackLight = lightColorScheme(primary = Color(0xFF1A73E8))
 private val FallbackDark = darkColorScheme(primary = Color(0xFF8AB4F8))
 

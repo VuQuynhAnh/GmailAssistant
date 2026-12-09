@@ -98,7 +98,7 @@ private fun PluginsTab(a: MainActivity) {
                 plugin = p,
                 enabled = a.isEnabled(p),
                 onOpen = { a.open(p) },
-                // Bật thì làm ngay; tắt thì hỏi lại vì tiện ích ngừng chạy nền và mất icon, widget (PLG-UC01/BR-3)
+                // Bật thì làm ngay; tắt thì hỏi lại vì tiện ích ngừng chạy nền và mất widget (PLG-UC01/BR-3)
                 onToggle = { on -> if (on) a.setEnabled(p, true) else confirmOff = p },
             )
         }
@@ -109,7 +109,7 @@ private fun PluginsTab(a: MainActivity) {
             title = { Text("Tắt ${p.title}?") },
             text = {
                 Text(
-                    "Tiện ích ngừng mọi việc chạy nền; icon và widget của nó (nếu có) bị gỡ khỏi màn hình chính. " +
+                    "Tiện ích ngừng mọi việc chạy nền; widget của nó (nếu có) bị gỡ khỏi màn hình chính. " +
                         "Cài đặt và dữ liệu vẫn giữ, bật lại là dùng tiếp.",
                 )
             },
