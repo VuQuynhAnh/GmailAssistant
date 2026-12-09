@@ -100,7 +100,6 @@ class SelectActivity : Activity() {
         bar.addView(target("Google Lens", ShareTargets.GOOGLE, "app Google"))
         bar.addView(target("Gemini", ShareTargets.GEMINI, "Gemini"))
         bar.addView(button("Chia sẻ…") { send(null) })
-        bar.addView(button("Khoanh lại") { circle?.reset(); hint?.text = "Khoanh quanh thứ cần tìm" })
         return bar
     }
 
@@ -200,14 +199,6 @@ private class CircleView(
         color = Color.WHITE
     }
     private val dim = Paint().apply { color = 0x99000000.toInt() }
-
-    fun reset() {
-        path.reset()
-        points.clear()
-        selection = null
-        invalidate()
-        onCircled(null, false)
-    }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         fit = CropMath.fit(image.width, image.height, w.toFloat(), h.toFloat())

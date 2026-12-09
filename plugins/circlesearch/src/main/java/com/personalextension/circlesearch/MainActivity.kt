@@ -26,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -194,18 +195,19 @@ private fun CircleScreen(a: MainActivity) {
             }
         }
 
-        SectionCard("Thanh kích hoạt: vị trí và kích thước") {
+        SectionCard("Thanh kích hoạt") {
             // Toạ độ dp tính từ góc trên trái màn hình; đổi cỡ giữ nguyên góc trên trái (CTS-UC02/BR-2)
             val gap = ZoneGeometry.offsets(zone, screenW, screenH, density)
             fun place(left: Int, top: Int, sized: ZoneConfig = zone) {
                 zone = ZoneGeometry.moveTo(sized, false, left, top, screenW, screenH, density)
                 a.saveZone(zone)
             }
-            Text(
-                "Toạ độ tính bằng dp từ góc trên trái màn hình (màn hình ${(screenW / density).roundToInt()} × ${(screenH / density).roundToInt()} dp). Gõ số rồi bấm Xong.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                for (shape in listOf(ZoneShape.PILL, ZoneShape.ROUNDED)) {
+                    RadioButton(selected = zone.shape == shape, onClick = { zone = zone.copy(shape = shape); a.saveZone(zone) })
+                    Text(shape.label, Modifier.weight(1f))
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DpField("Cách trái", gap.leftDp, Modifier.weight(1f)) { place(it, gap.topDp) }
                 DpField("Cách trên", gap.topDp, Modifier.weight(1f)) { place(gap.leftDp, it) }
@@ -214,11 +216,6 @@ private fun CircleScreen(a: MainActivity) {
                 DpField("Rộng", zone.widthDp, Modifier.weight(1f)) { place(gap.leftDp, gap.topDp, zone.copy(widthDp = it).clamped()) }
                 DpField("Cao", zone.heightDp, Modifier.weight(1f)) { place(gap.leftDp, gap.topDp, zone.copy(heightDp = it).clamped()) }
             }
-            Text(
-                "Rộng, cao từ ${ZoneConfig.MIN_SIZE_DP} đến ${ZoneConfig.MAX_HEIGHT_DP} dp. Thanh còn cách phải ${gap.rightDp}, cách dưới ${gap.bottomDp} dp.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { zone = zone.rotated(); a.saveZone(zone) }) {
                     Text(if (zone.widthDp > zone.heightDp) "Xoay thành dọc" else "Xoay thành ngang")
@@ -227,14 +224,8 @@ private fun CircleScreen(a: MainActivity) {
             }
             LabeledSlider("Độ hiện", "${zone.alphaPercent}%", zone.alphaPercent, 0, ZoneConfig.MAX_ALPHA, 19,
                 { zone = zone.copy(alphaPercent = it) }, { a.saveZone(zone) })
-            LabeledSlider("Giữ trong", "${zone.holdSeconds} giây", zone.holdSeconds, ZoneConfig.MIN_HOLD, ZoneConfig.MAX_HOLD, 3,
-                { zone = zone.copy(holdSeconds = it) }, { a.saveZone(zone) })
-            Text(
-                "Chạm vào thanh không tới app bên dưới, nên đặt ở chỗ ít dùng. " +
-                    "Thanh chồng lên thanh trạng thái (sát mép trên) có thể không nhận chạm, trừ khi app đang mở toàn màn hình.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            LabeledSlider("Giữ trong", "${zone.holdSeconds} giây", zone.holdSeconds, ZoneConfig.MIN_HOLD, ZoneConfig.MAX_HOLD,
+                ZoneConfig.MAX_HOLD - ZoneConfig.MIN_HOLD - 1, { zone = zone.copy(holdSeconds = it) }, { a.saveZone(zone) })
         }
 
         SectionCard("Thử và lối tắt") {

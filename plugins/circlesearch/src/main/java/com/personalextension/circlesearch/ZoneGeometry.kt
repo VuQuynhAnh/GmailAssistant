@@ -4,7 +4,7 @@ import kotlin.math.roundToInt
 
 /** Hình của vùng kích hoạt (CTS-UC02/BR-2); [label] là chữ trên nút chọn */
 enum class ZoneShape(val label: String) {
-    PILL("Thanh"),
+    PILL("Thanh dài"),
     CIRCLE("Tròn"),
     OVAL("Bầu dục"),
     ROUNDED("Chữ nhật"),
@@ -48,7 +48,7 @@ data class ZoneConfig(
         const val MAX_WIDTH_DP = 600
         const val MAX_HEIGHT_DP = 600
         const val MAX_ALPHA = 100
-        const val MIN_HOLD = 2
+        const val MIN_HOLD = 1
         const val MAX_HOLD = 6
 
         /** Mặc định: dải hẹp sát mép phải, hơi cao hơn giữa màn hình, mờ vừa đủ thấy, giữ 4 giây (user chốt 2026-12-09) */

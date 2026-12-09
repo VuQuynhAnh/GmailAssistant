@@ -33,7 +33,6 @@ class EditZoneActivity : Activity() {
 
     private lateinit var config: ZoneConfig
     private lateinit var editor: ZoneEditorView
-    private lateinit var warn: TextView
     private lateinit var coords: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,13 +51,6 @@ class EditZoneActivity : Activity() {
         top.addView(pill("Kéo thanh để dời, kéo nút tròn ở góc để đổi cỡ"))
         coords = pill("")
         top.addView(coords, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(8)
-        })
-        warn = pill("").apply {
-            setTextColor(0xFFFFD54F.toInt())
-            visibility = View.GONE
-        }
-        top.addView(warn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(8)
         })
         root.addView(top, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -132,28 +124,12 @@ class EditZoneActivity : Activity() {
         return ZoneRect(r.left.roundToInt() + ox, r.top.roundToInt() + oy, r.width().roundToInt(), r.height().roundToInt())
     }
 
-    /**
-     * Vùng nổi của app nằm dưới thanh trạng thái: chồng lên đó thì chạm có thể đi vào thanh trạng thái thay vì vùng
-     * (trừ lúc app đang mở toàn màn hình). Nhắc để người dùng thử trên máy.
-     */
+    /** Hiện toạ độ và cỡ đang kéo, cùng số với ô nhập ở màn Khoanh tìm */
     private fun onEdited() {
         val r = currentRect()
         val d = density()
-        // Toạ độ dp tính từ góc trên trái màn hình, cùng số với ô nhập vị trí ở màn Khoanh tìm
         coords.text = "Cách trái ${(r.x / d).roundToInt()} · cách trên ${(r.y / d).roundToInt()} dp\n" +
             "Rộng ${(r.width / d).roundToInt()} × cao ${(r.height / d).roundToInt()} dp"
-        val statusBar = statusBarHeight()
-        val overlaps = statusBar > 0 && r.y < statusBar
-        warn.text = "Vùng chồng lên thanh trạng thái: có thể không nhận chạm. Thử giữ; không được thì dời xuống dưới."
-        warn.visibility = if (overlaps) View.VISIBLE else View.GONE
-    }
-
-    private fun statusBarHeight(): Int {
-        if (Build.VERSION.SDK_INT >= 30) {
-            window.decorView.rootWindowInsets?.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars())?.let { return it.top }
-        }
-        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
-        return if (id > 0) resources.getDimensionPixelSize(id) else 0
     }
 
     private fun save() {

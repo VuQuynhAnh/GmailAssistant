@@ -133,4 +133,11 @@ class ZoneGeometryTest {
         val circle = ZoneConfig(ZoneShape.CIRCLE, 5000, 5000, 40, 40, 30, 3)
         assertEquals(circle, circle.rotated())
     }
+
+    // Giữ ngắn nhất 1 giây (user chốt 2026-12-09)
+    @Test
+    fun giuMotGiay_duocPhep() {
+        assertEquals(1, ZoneConfig.DEFAULT.copy(holdSeconds = 1).clamped().holdSeconds)
+        assertEquals(1, ZoneConfig.DEFAULT.copy(holdSeconds = 0).clamped().holdSeconds)
+    }
 }

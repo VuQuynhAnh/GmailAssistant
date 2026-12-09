@@ -187,18 +187,18 @@ màn hình chính → Tiện ích → Personal Extension → **Lịch âm** (l�
 
 Cách dùng: giữ ngón tay trên vùng kích hoạt khoảng 4 giây (máy rung nhẹ) hoặc bấm ô **Khoanh tìm** trong Cài đặt nhanh →
 bấm **Bắt đầu** trên hộp thoại chụp của Android (Android 14 trở lên hỏi mỗi lần) → ảnh màn hình hiện lên, khoanh quanh
-thứ cần tìm → chọn **Google Lens**, **Gemini**, **Chia sẻ…** hoặc **Khoanh lại**. Không khoanh mà bấm thì gửi cả màn hình.
+thứ cần tìm → chọn **Google Lens**, **Gemini** hoặc **Chia sẻ…** (khoanh nét mới là thay nét cũ). Không khoanh mà bấm thì gửi cả màn hình.
 
 - **Cài lần đầu:** mở tiện ích Khoanh tìm → bật **Vùng kích hoạt** → cho phép "Hiển thị trên ứng dụng khác" và thông báo
   (Android bắt buộc thông báo thường trực "Khoanh tìm đang sẵn sàng" để giữ vùng).
 - **Bấm Bắt đầu mà không chụp được:** app báo "Android không cho chụp màn hình: <lý do>". Gửi nguyên câu đó (hoặc thẻ
   Lỗi gần nhất nếu app bị đóng) cho người sửa.
-- **Đặt thanh:** màn Khoanh tìm → ô **Cách trái**, **Cách trên**, **Rộng**, **Cao** (dp, gốc toạ độ ở góc trên trái màn
+- **Đặt thanh:** màn Khoanh tìm → hình **Thanh dài** hoặc **Chữ nhật**, ô **Cách trái**, **Cách trên**, **Rộng**, **Cao** (dp, gốc toạ độ ở góc trên trái màn
   hình; gõ số rồi bấm Xong). Rộng, cao 12–600dp; đổi cỡ giữ nguyên góc trên trái. **Xoay thành dọc/ngang** đổi rộng và cao.
-  **Kéo thả trên màn hình**: kéo thanh để dời, kéo nút tròn ở góc để đổi cỡ, **Xoay**, **Lưu**. Độ hiện 0–100%, giữ 2–6
+  **Kéo thả trên màn hình**: kéo thanh để dời, kéo nút tròn ở góc để đổi cỡ, **Xoay**, **Lưu**. Độ hiện 0–100%, giữ 1–6
   giây. Mặc định thanh mờ 15% 20×120dp sát mép phải ở 35% chiều cao, giữ 4 giây.
 - **Lưu ý chạm:** chạm vào thanh không tới app bên dưới, nên đặt ở chỗ ít dùng. Thanh sát mép trên (chồng lên thanh
-  trạng thái) có thể không nhận chạm, trừ khi app đang toàn màn hình; màn kéo thả có cảnh báo.
+  trạng thái) có thể không nhận chạm, trừ khi app đang toàn màn hình. Không được thì dời thanh xuống dưới.
 - **Ô Cài đặt nhanh:** nút "Thêm ô Khoanh tìm vào Cài đặt nhanh", hoặc kéo bảng Cài đặt nhanh xuống → sửa → kéo ô vào.
 - **Riêng tư:** chụp một khung hình rồi dừng chụp ngay; ảnh chỉ nằm trong bộ nhớ tạm của app, chỉ gửi tới app bạn chọn.
   App ngân hàng, video có bản quyền chặn chụp (ảnh đen) thì app báo lỗi.
