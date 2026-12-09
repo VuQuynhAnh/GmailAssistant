@@ -199,7 +199,7 @@ private fun CircleScreen(a: MainActivity) {
             // Toạ độ dp tính từ góc trên trái màn hình; đổi cỡ giữ nguyên góc trên trái (CTS-UC02/BR-2)
             val gap = ZoneGeometry.offsets(zone, screenW, screenH, density)
             fun place(left: Int, top: Int, sized: ZoneConfig = zone) {
-                zone = ZoneGeometry.moveTo(sized, false, left, top, screenW, screenH, density)
+                zone = ZoneGeometry.moveTo(sized, left, top, screenW, screenH, density)
                 a.saveZone(zone)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

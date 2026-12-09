@@ -2,18 +2,18 @@ package com.personalextension.circlesearch
 
 import kotlin.math.roundToInt
 
-/** Hình của vùng kích hoạt (CTS-UC02/BR-2); [label] là chữ trên nút chọn */
+/** Hình của thanh kích hoạt (CTS-UC02/BR-2); [label] là chữ trên nút chọn */
 enum class ZoneShape(val label: String) {
+    /** Bo tròn hai đầu */
     PILL("Thanh dài"),
-    CIRCLE("Tròn"),
-    OVAL("Bầu dục"),
+    /** Bo góc nhỏ */
     ROUNDED("Chữ nhật"),
 }
 
 /**
- * Cài đặt vùng kích hoạt (CTS-UC02/BR-2, BR-3). Vùng đặt tự do: [centerX], [centerY] là tâm vùng tính theo phần vạn
- * chiều rộng / chiều cao màn hình (đủ mịn để ôm đúng lỗ camera, và không phụ thuộc độ phân giải hay xoay màn hình).
- * [alphaPercent] là độ hiện lúc chưa chạm (0 = trong suốt hẳn nhưng vẫn nhận chạm). Hình tròn: cao luôn bằng rộng.
+ * Cài đặt thanh kích hoạt (CTS-UC02/BR-2, BR-3). Đặt tự do: [centerX], [centerY] là tâm thanh tính theo phần vạn
+ * chiều rộng / chiều cao màn hình (đủ mịn để đặt đúng từng dp, và không phụ thuộc độ phân giải hay xoay màn hình).
+ * [alphaPercent] là độ hiện lúc chưa chạm (0 = trong suốt hẳn nhưng vẫn nhận chạm).
  */
 data class ZoneConfig(
     val shape: ZoneShape,
@@ -31,13 +31,13 @@ data class ZoneConfig(
             centerX = centerX.coerceIn(0, SCALE),
             centerY = centerY.coerceIn(0, SCALE),
             widthDp = w,
-            heightDp = if (shape == ZoneShape.CIRCLE) w else heightDp.coerceIn(MIN_SIZE_DP, MAX_HEIGHT_DP),
+            heightDp = heightDp.coerceIn(MIN_SIZE_DP, MAX_HEIGHT_DP),
             alphaPercent = alphaPercent.coerceIn(0, MAX_ALPHA),
             holdSeconds = holdSeconds.coerceIn(MIN_HOLD, MAX_HOLD),
         )
     }
 
-    /** Xoay ngang ↔ dọc quanh tâm: đổi chỗ rộng và cao (hình tròn không đổi) */
+    /** Xoay ngang ↔ dọc quanh tâm: đổi chỗ rộng và cao */
     fun rotated(): ZoneConfig = copy(widthDp = heightDp, heightDp = widthDp).clamped()
 
     companion object {
@@ -67,12 +67,6 @@ data class ZoneRect(val x: Int, val y: Int, val width: Int, val height: Int)
 data class ZoneOffsets(val leftDp: Int, val rightDp: Int, val topDp: Int, val bottomDp: Int)
 
 object ZoneGeometry {
-    /** Lề quanh lỗ camera để ngón tay chạm trúng dễ hơn */
-    const val CAMERA_MARGIN_DP = 12
-    /** Máy không có vùng khuyết: vòng tròn giữa mép trên */
-    const val NO_CUTOUT_TOP_DP = 20
-    const val NO_CUTOUT_SIZE_DP = 40
-
     /** Đặt vùng quanh tâm đã cài, không tràn khỏi màn hình (tâm sát mép thì vùng nằm sát mép). */
     fun place(config: ZoneConfig, screenWidth: Int, screenHeight: Int, density: Float): ZoneRect {
         val c = config.clamped()
@@ -95,15 +89,14 @@ object ZoneGeometry {
     }
 
     /**
-     * Đặt vùng theo số nhập tay: cách mép trái (hoặc mép phải khi [fromRight]) [sideDp], cách mép trên [topDp].
-     * Giữ hình và cỡ. Số quá lớn thì vùng nằm sát mép đối diện (không tràn khỏi màn hình).
+     * Đặt thanh theo toạ độ nhập tay: cách mép trái [leftDp], cách mép trên [topDp]. Giữ hình và cỡ. Số quá lớn thì
+     * thanh nằm sát mép phải / mép dưới (không tràn khỏi màn hình).
      */
-    fun moveTo(config: ZoneConfig, fromRight: Boolean, sideDp: Int, topDp: Int, screenWidth: Int, screenHeight: Int, density: Float): ZoneConfig {
+    fun moveTo(config: ZoneConfig, leftDp: Int, topDp: Int, screenWidth: Int, screenHeight: Int, density: Float): ZoneConfig {
         val c = config.clamped()
         val w = (c.widthDp * density).roundToInt().coerceIn(1, screenWidth)
         val h = (c.heightDp * density).roundToInt().coerceIn(1, screenHeight)
-        val side = (sideDp.coerceAtLeast(0) * density).roundToInt()
-        val x = (if (fromRight) screenWidth - w - side else side).coerceIn(0, screenWidth - w)
+        val x = (leftDp.coerceAtLeast(0) * density).roundToInt().coerceIn(0, screenWidth - w)
         val y = (topDp.coerceAtLeast(0) * density).roundToInt().coerceIn(0, screenHeight - h)
         // Tâm tính đúng như place() (x = tâm - rộng/2) để đặt lại ra đúng điểm ảnh vừa nhập
         return c.copy(
@@ -120,41 +113,4 @@ object ZoneGeometry {
             widthDp = (rect.width / density).roundToInt(),
             heightDp = (rect.height / density).roundToInt(),
         ).clamped()
-
-    /**
-     * Mẫu "Quanh camera": hình tròn tâm ở giữa lỗ camera, rộng hơn lỗ [CAMERA_MARGIN_DP] mỗi phía.
-     * [cutout]: khung vùng khuyết trên màn hình (điểm ảnh), null khi máy không có.
-     */
-    fun aroundCamera(cutout: ZoneRect?, screenWidth: Int, screenHeight: Int, density: Float, base: ZoneConfig): ZoneConfig {
-        if (cutout == null) {
-            return base.copy(
-                shape = ZoneShape.CIRCLE,
-                centerX = ZoneConfig.SCALE / 2,
-                centerY = (NO_CUTOUT_TOP_DP * density * ZoneConfig.SCALE / screenHeight).roundToInt(),
-                widthDp = NO_CUTOUT_SIZE_DP,
-                heightDp = NO_CUTOUT_SIZE_DP,
-            ).clamped()
-        }
-        val size = (maxOf(cutout.width, cutout.height) / density + 2 * CAMERA_MARGIN_DP).roundToInt()
-        return base.copy(
-            shape = ZoneShape.CIRCLE,
-            centerX = ((cutout.x + cutout.width / 2.0) * ZoneConfig.SCALE / screenWidth).roundToInt(),
-            centerY = ((cutout.y + cutout.height / 2.0) * ZoneConfig.SCALE / screenHeight).roundToInt(),
-            widthDp = size,
-            heightDp = size,
-        ).clamped()
-    }
-
-    /**
-     * Điểm ([x], [y]) trong cửa sổ cỡ [width]x[height] có nằm trong hình không. Cửa sổ nổi luôn là chữ nhật nên góc
-     * ngoài hình tròn/bầu dục vẫn chặn chạm xuống app bên dưới; chỉ không tính là đang giữ vùng (CTS-UC02/BR-4).
-     */
-    fun contains(shape: ZoneShape, width: Int, height: Int, x: Float, y: Float): Boolean {
-        if (shape == ZoneShape.PILL || shape == ZoneShape.ROUNDED) return x in 0f..width.toFloat() && y in 0f..height.toFloat()
-        val rx = width / 2f
-        val ry = height / 2f
-        val dx = (x - rx) / rx
-        val dy = (y - ry) / ry
-        return dx * dx + dy * dy <= 1f
-    }
 }

@@ -25,7 +25,7 @@ class CircleSettings(context: Context) {
                     holdSeconds = sp.getInt(KEY_HOLD, d.holdSeconds),
                 )
             }
-            // Chỉ cho chọn thanh dài hoặc chữ nhật (user chốt 2026-12-09); tròn, bầu dục đã lưu từ bản trước đọc thành
+            // Chỉ có thanh dài hoặc chữ nhật (user chốt 2026-12-09); hình khác đã lưu từ bản trước (tròn, bầu dục) đọc thành
             // thanh dài cùng cỡ
             val saved = ZoneShape.values().firstOrNull { it.name == sp.getString(KEY_SHAPE, null) }
             val shape = if (saved == ZoneShape.ROUNDED) ZoneShape.ROUNDED else ZoneShape.PILL

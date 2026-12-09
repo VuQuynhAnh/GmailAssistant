@@ -204,7 +204,6 @@ class TriggerZoneService : Service() {
 /**
  * Vùng kích hoạt vẽ theo hình đã chọn: mờ theo cài đặt, phần sáng dâng dần từ dưới lên trong lúc giữ. Giữ đủ
  * [ZoneConfig.holdSeconds] thì gọi [onHeld]; nhấc tay hay kéo ngón ra xa trước đó thì huỷ (CTS-UC02/BR-3).
- * Chạm vào góc cửa sổ nằm ngoài hình tròn/bầu dục không tính là giữ (CTS-UC02/BR-4).
  */
 @SuppressLint("ViewConstructor")
 private class ZoneView(context: Context, config: ZoneConfig, private val onHeld: () -> Unit) : View(context) {
@@ -248,7 +247,6 @@ private class ZoneView(context: Context, config: ZoneConfig, private val onHeld:
         shapePath.reset()
         box.set(0f, 0f, w, h)
         when (config.shape) {
-            ZoneShape.CIRCLE, ZoneShape.OVAL -> shapePath.addOval(box, Path.Direction.CW)
             ZoneShape.PILL -> shapePath.addRoundRect(box, minOf(w, h) / 2f, minOf(w, h) / 2f, Path.Direction.CW)
             ZoneShape.ROUNDED -> shapePath.addRoundRect(box, 8 * density, 8 * density, Path.Direction.CW)
         }
@@ -272,7 +270,6 @@ private class ZoneView(context: Context, config: ZoneConfig, private val onHeld:
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if (!ZoneGeometry.contains(config.shape, width, height, e.x, e.y)) return true
                 downAt = SystemClock.uptimeMillis()
                 downX = e.rawX
                 downY = e.rawY

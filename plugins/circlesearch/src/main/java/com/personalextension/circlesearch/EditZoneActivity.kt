@@ -178,7 +178,7 @@ class EditZoneActivity : Activity() {
 }
 
 /**
- * Vùng đang chỉnh: kéo trong vùng để dời, kéo nút tròn ở góc dưới phải để đổi cỡ (hình tròn giữ vuông). Vùng luôn
+ * Thanh đang chỉnh: kéo trong thanh để dời, kéo nút tròn ở góc dưới phải để đổi cỡ. Thanh luôn
  * nằm trong màn và trong khoảng cỡ cho phép; mỗi lần đổi gọi [onChange].
  */
 @SuppressLint("ViewConstructor")
@@ -209,9 +209,8 @@ private class ZoneEditorView(context: Context, private val shape: ZoneShape, pri
         onChange()
     }
 
-    /** Xoay ngang ↔ dọc quanh tâm (đổi rộng và cao); hình tròn không đổi */
+    /** Xoay ngang ↔ dọc quanh tâm (đổi rộng và cao) */
     fun rotate() {
-        if (shape == ZoneShape.CIRCLE) return
         val w = rect.height().coerceIn(minPx, maxW)
         val h = rect.width().coerceIn(minPx, maxH)
         val cx = rect.centerX()
@@ -224,10 +223,6 @@ private class ZoneEditorView(context: Context, private val shape: ZoneShape, pri
 
     override fun onDraw(canvas: Canvas) {
         when (shape) {
-            ZoneShape.CIRCLE, ZoneShape.OVAL -> {
-                canvas.drawOval(rect, fill)
-                canvas.drawOval(rect, border)
-            }
             ZoneShape.PILL -> {
                 val r = minOf(rect.width(), rect.height()) / 2
                 canvas.drawRoundRect(rect, r, r, fill)
@@ -274,12 +269,8 @@ private class ZoneEditorView(context: Context, private val shape: ZoneShape, pri
     }
 
     private fun resizeTo(x: Float, y: Float) {
-        var w = (x - rect.left).coerceIn(minPx, maxW)
-        var h = (y - rect.top).coerceIn(minPx, maxH)
-        if (shape == ZoneShape.CIRCLE) {
-            w = maxOf(w, h).coerceAtMost(maxW)
-            h = w
-        }
+        val w = (x - rect.left).coerceIn(minPx, maxW)
+        val h = (y - rect.top).coerceIn(minPx, maxH)
         rect.right = rect.left + w
         rect.bottom = rect.top + h
     }
