@@ -136,7 +136,7 @@ Mở **Personal Extension** → thẻ **Gmail Assistant**. Lần đầu tiện �
 | Tab | Nội dung |
 |---|---|
 | Tổng quan | Bật/tắt theo dõi, đang trong hay ngoài giờ thông báo, việc cần xử lý, **lần kiểm gần nhất**, lần kế tiếp, Kiểm ngay |
-| Tài khoản | Tài khoản (Gmail + Chat, Cấp lại quyền, Cấp quyền Chat, Xoá, Thêm), **giờ thông báo**, chu kỳ và chế độ A/B, quyền và thông báo thử, Xuất CSV nhật ký |
+| Tài khoản | Tài khoản: mỗi tài khoản một **chấm trạng thái** (xanh lá bình thường, vàng cần cấp quyền, đỏ chưa kết nối), bấm vào mở popup trạng thái Gmail/Chat, Cấp lại quyền, Xoá; Thêm. **Giờ thông báo**, chu kỳ và cách chạy nền (**Hẹn giờ từng lần** / **Chạy liên tục trong giờ**, dấu ! giải thích), quyền và thông báo thử, Xuất CSV nhật ký |
 | Hướng dẫn | Các bước thiết lập quan trọng kèm nút mở thẳng trang cần làm, tự đánh dấu bước đã xong |
 
 Giao diện theo Material You: Android 12+ lấy màu theo hình nền, cả trong app và tiện ích.
@@ -160,7 +160,7 @@ Chỉ lưu một lỗi mới nhất, trong bộ nhớ riêng của app, không t
 
 ### Bước 6 – Chạy đo
 
-1. Dùng máy bình thường **một ngày ở chế độ A**, rồi **một ngày ở chế độ B**. Trong ngày có lúc để máy nằm yên trên bàn ≥ 2 giờ.
+1. Dùng máy bình thường **một ngày ở Hẹn giờ từng lần** (chế độ A), rồi **một ngày ở Chạy liên tục trong giờ** (chế độ B). Trong ngày có lúc để máy nằm yên trên bàn ≥ 2 giờ.
 2. Chen vào: đổi Wi-Fi ↔ 4G/5G, bật chế độ máy bay 10 phút, khởi động lại máy một lần.
 3. Ghi pin % đầu và cuối mỗi ngày, chụp màn dùng pin và dữ liệu của app trong cài đặt.
 4. Cuối cùng vào tab **Tài khoản** → **Nhật ký đo → Xuất CSV** rồi phân tích trên máy tính (cột `trigger` để loại lần bấm tay).
