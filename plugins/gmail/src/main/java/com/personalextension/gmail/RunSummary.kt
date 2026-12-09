@@ -18,6 +18,12 @@ data class AccountOutcome(
 )
 
 /**
+ * Chấm trạng thái tài khoản ở tab Tài khoản (NTF-UC02/BR-9), xếp từ tốt tới xấu:
+ * xanh lá đọc được bình thường, vàng cần người dùng cấp (lại) quyền, đỏ chưa kết nối.
+ */
+enum class AccountStatus { OK, NEEDS_GRANT, NOT_CONNECTED }
+
+/**
  * Tóm tắt lần kiểm gần nhất, cho tab Tổng quan và tiện ích màn hình chính (NTF-UC02/BR-1, BR-4).
  * Lưu trong SharedPreferences riêng của app (nơi đã có danh sách tài khoản), không vào nhật ký CSV:
  * nhật ký không chứa địa chỉ email.
@@ -129,6 +135,33 @@ object ResultText {
     }
 
     fun isProblem(code: String): Boolean = code !in NORMAL
+
+    /** Lỗi chỉ hết khi người dùng cấp (lại) quyền: quyền hết hạn, Play services không trả quyền, chưa cấp quyền Chat. */
+    private fun needsGrant(code: String): Boolean = code == CHAT_GRANT || code == "http_401" || code.startsWith("auth_")
+
+    private fun statusOf(code: String): AccountStatus = when {
+        !isProblem(code) -> AccountStatus.OK
+        needsGrant(code) -> AccountStatus.NEEDS_GRANT
+        else -> AccountStatus.NOT_CONNECTED
+    }
+
+    /**
+     * Chấm trạng thái gộp Gmail và Chat, lấy bên xấu hơn (NTF-UC02/BR-9). Đang chờ cấp lại quyền Gmail là vàng;
+     * chưa kiểm lần nào là chưa kết nối. Tài khoản không đọc Chat (Gmail cá nhân) chỉ xét Gmail.
+     */
+    fun accountStatus(outcome: AccountOutcome?, reauth: Boolean): AccountStatus {
+        val gmail = when {
+            reauth -> AccountStatus.NEEDS_GRANT
+            outcome == null -> AccountStatus.NOT_CONNECTED
+            else -> statusOf(outcome.code)
+        }
+        val chat = outcome?.chatCode?.takeIf { it.isNotEmpty() }?.let { statusOf(it) } ?: AccountStatus.OK
+        return maxOf(gmail, chat)
+    }
+
+    /** Đã cấp quyền Chat: lần kiểm gần nhất có đọc Chat và Google không báo thiếu quyền. Chưa kiểm lần nào là chưa biết, coi như chưa cấp. */
+    fun chatGranted(outcome: AccountOutcome?): Boolean =
+        outcome != null && outcome.chatCode.isNotEmpty() && outcome.chatCode != CHAT_GRANT
 
     /** Trạng thái hiện ở từng tài khoản: người dùng chỉ cần biết app đọc được hay không, lỗi thì kèm lý do. */
     const val CONNECTED = "Đã kết nối"

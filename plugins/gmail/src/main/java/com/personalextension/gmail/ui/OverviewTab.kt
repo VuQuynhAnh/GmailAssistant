@@ -49,7 +49,7 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
     }.orEmpty()
     val checking = a.checking.value
     val statusLine = if (enabled) schedule.statusText(LocalDateTime.now()) else "Bật để app tự kiểm thư"
-    val modeText = (if (prefs.mode == Prefs.MODE_ALARM) "Báo thức chính xác" else "Dịch vụ nền") +
+    val modeText = modeLabel(prefs.mode) +
         " · trong giờ kiểm mỗi ${prefs.dayMinutes} phút"
 
     // Chỉ các thiếu sót làm app không báo được thư (BR-2)

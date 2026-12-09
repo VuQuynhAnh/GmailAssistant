@@ -76,6 +76,37 @@ class RunSummaryTest {
     }
 
     @Test
+    fun `chấm trạng thái gộp Gmail và Chat, lấy bên xấu hơn`() {
+        // SC: NTF-UC02-SC5
+        assertEquals(AccountStatus.OK, ResultText.accountStatus(AccountOutcome("a", "ok"), reauth = false))
+        assertEquals(AccountStatus.OK, ResultText.accountStatus(AccountOutcome("a", "init", chatCode = "ok"), reauth = false))
+        assertEquals(AccountStatus.NEEDS_GRANT, ResultText.accountStatus(AccountOutcome("a", "ok"), reauth = true))
+        assertEquals(AccountStatus.NEEDS_GRANT, ResultText.accountStatus(AccountOutcome("a", "auth_ui"), reauth = false))
+        assertEquals(
+            AccountStatus.NEEDS_GRANT,
+            ResultText.accountStatus(AccountOutcome("c", "ok", chatCode = ResultText.CHAT_GRANT), reauth = false),
+        )
+        assertEquals(AccountStatus.NOT_CONNECTED, ResultText.accountStatus(null, reauth = false))
+        assertEquals(AccountStatus.NOT_CONNECTED, ResultText.accountStatus(AccountOutcome("a", "no_net"), reauth = false))
+        assertEquals(AccountStatus.NOT_CONNECTED, ResultText.accountStatus(AccountOutcome("a", ResultText.ADMIN_BLOCKED), reauth = false))
+        // Gmail cần cấp lại quyền nhưng Chat bị chặn: đỏ
+        assertEquals(
+            AccountStatus.NOT_CONNECTED,
+            ResultText.accountStatus(AccountOutcome("c", "auth_ui", chatCode = ResultText.CHAT_BLOCKED), reauth = false),
+        )
+    }
+
+    @Test
+    fun `nút Chat ghi Cấp lại quyền khi đã cấp`() {
+        // SC: NTF-UC02-SC6
+        assertTrue(ResultText.chatGranted(AccountOutcome("c", "ok", chatCode = "ok")))
+        assertTrue(ResultText.chatGranted(AccountOutcome("c", "ok", chatCode = ResultText.CHAT_BLOCKED)))
+        assertFalse(ResultText.chatGranted(AccountOutcome("c", "ok", chatCode = ResultText.CHAT_GRANT)))
+        assertFalse(ResultText.chatGranted(AccountOutcome("a", "ok")))
+        assertFalse(ResultText.chatGranted(null))
+    }
+
+    @Test
     fun `thời gian tương đối`() {
         val now = at(10, 30)
         assertEquals("vừa xong", ResultText.ago(now, now - 20_000))
