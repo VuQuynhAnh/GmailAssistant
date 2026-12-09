@@ -10,7 +10,7 @@ chạy nền và gỡ widget của nó; cài đặt và dữ liệu vẫn giữ.
 |---|---|
 | **Gmail Assistant** | Tự kiểm Gmail và Google Chat theo khung giờ rồi phát thông báo, vì thông báo Gmail trên máy đích không đáng tin. Đang là **PoC đo khả năng chạy nền**. Chỉ quyền đọc, chỉ lấy metadata |
 | **Lịch âm** | Lịch âm Việt Nam, đổi ngày âm ↔ dương, widget lịch tháng 4x4 và **ô ngày 1x1** (thứ, ngày dương, ngày âm hôm nay). Chạy hoàn toàn trên máy |
-| **Khoanh tìm** | Thay Circle to Search của Google (máy đích không có): giữ **vùng kích hoạt** ở mép màn hình vài giây hoặc bấm ô Cài đặt nhanh → chụp màn hình → khoanh thứ cần tìm → gửi sang **Google Lens** hoặc **Gemini** |
+| **Khoanh tìm** | Thay Circle to Search của Google (máy đích không có): giữ **thanh kích hoạt** (đặt ở đâu tuỳ ý bằng toạ độ) vài giây hoặc bấm ô Cài đặt nhanh → chụp màn hình → khoanh thứ cần tìm → gửi sang **Google Lens** hoặc **Gemini** |
 
 Chuyển từ app cũ (Gmail Assistant `app.gmailassistant`, Lịch âm `app.mylunarcalendar`): PEX là app mới, cài song song
 được. Gmail phải tạo thêm OAuth client cho package mới (Bước 3) và đăng nhập lại; chỉ bật theo dõi ở **một** app để
@@ -152,6 +152,12 @@ Lần đầu Android bắt cho phép app "cài ứng dụng không rõ nguồn";
 Bản 0.2.19 trở về trước tìm bản mới ở repo `PersonalExtension-releases` (không còn dùng) nên luôn báo "không có bản mới":
 cài tay một lần bản mới nhất (Bước 4), từ đó nút cập nhật chạy.
 
+### Lỗi gần nhất
+
+App bị Android đóng ("Personal Extension tiếp tục dừng") thì lần mở sau tab **Cài đặt** có thẻ **Lỗi gần nhất**: giờ, phiên bản và vị trí lỗi trong code.
+Bấm **Chép** rồi gửi cho người sửa (máy không cắm máy tính thì đây là cách duy nhất biết app hỏng ở đâu); **Xoá** khi đã gửi.
+Chỉ lưu một lỗi mới nhất, trong bộ nhớ riêng của app, không tự gửi đi đâu.
+
 ### Bước 6 – Chạy đo
 
 1. Dùng máy bình thường **một ngày ở chế độ A**, rồi **một ngày ở chế độ B**. Trong ngày có lúc để máy nằm yên trên bàn ≥ 2 giờ.
@@ -167,11 +173,12 @@ Nhật ký không ghi địa chỉ email, người gửi, tiêu đề hay token;
 - **Lịch:** lịch tháng có ngày âm, ngày lễ/Tết; chạm một ngày xem ngày âm, can chi ngày/tháng/năm, tiết khí. Vuốt ngang
   hoặc ‹ › để chuyển tháng; chạm tiêu đề để chọn tháng, năm. Lịch âm tính theo múi giờ +7.
 - **Tiện ích:** đổi ngày âm ↔ dương.
-- **Cài đặt:** giao diện Sáng / Tối / Theo hệ thống (áp cả cho widget), thêm widget.
+- **Cài đặt:** giao diện Sáng / Tối / Theo hệ thống (áp cả cho widget), thêm widget, **Cỡ ô ngày** 40–72dp (Android 12+).
 - **Widget lịch tháng** 4x4; chạm một ngày thì lịch mở đúng ngày đó.
 - **Ô ngày** 1x1 cỡ bằng icon app, có nhãn "Lịch âm" bên dưới như tên icon: tờ lịch nhỏ ghi thứ, ngày dương, ngày âm hôm nay; Chủ nhật và ngày nghỉ lễ
   số đỏ, mùng 1 và rằm ngày âm đỏ; sang ngày mới tự đổi. Chạm để mở lịch ở hôm nay. Ô ngày thay cho icon "Lịch âm"
-  đổi theo ngày, vì launcher ColorOS không đưa được icon riêng của tiện ích ra màn hình chính.
+  đổi theo ngày, vì launcher ColorOS không đưa được icon riêng của tiện ích ra màn hình chính. Ô to hay nhỏ hơn icon bên
+  cạnh thì kéo **Cỡ ô ngày** (mặc định 56dp) tới khi bằng: ô trên màn hình chính đổi ngay.
 
 Thêm widget: tab Cài đặt của Lịch âm → "Thêm lịch tháng 4x4" / "Thêm ô ngày 1x1", hoặc giữ ngón tay ở chỗ trống trên
 màn hình chính → Tiện ích → Personal Extension → **Lịch âm** (lịch tháng) hoặc **Lịch âm hôm nay** (ô ngày).
@@ -184,8 +191,14 @@ thứ cần tìm → chọn **Google Lens**, **Gemini**, **Chia sẻ…** hoặc
 
 - **Cài lần đầu:** mở tiện ích Khoanh tìm → bật **Vùng kích hoạt** → cho phép "Hiển thị trên ứng dụng khác" và thông báo
   (Android bắt buộc thông báo thường trực "Khoanh tìm đang sẵn sàng" để giữ vùng).
-- **Vị trí và cách giữ:** mép Trái/Phải, vị trí dọc (tâm vùng, % chiều cao), cao 60–300dp, rộng 12–48dp, độ hiện 0–60%,
-  giữ 2–6 giây. Mặc định mép phải, 35%, 20×120dp, mờ 15%, 4 giây. Chạm vào vùng không tới app bên dưới, nên để vùng hẹp.
+- **Bấm Bắt đầu mà không chụp được:** app báo "Android không cho chụp màn hình: <lý do>". Gửi nguyên câu đó (hoặc thẻ
+  Lỗi gần nhất nếu app bị đóng) cho người sửa.
+- **Đặt thanh:** màn Khoanh tìm → ô **Cách trái**, **Cách trên**, **Rộng**, **Cao** (dp, gốc toạ độ ở góc trên trái màn
+  hình; gõ số rồi bấm Xong). Rộng, cao 12–600dp; đổi cỡ giữ nguyên góc trên trái. **Xoay thành dọc/ngang** đổi rộng và cao.
+  **Kéo thả trên màn hình**: kéo thanh để dời, kéo nút tròn ở góc để đổi cỡ, **Xoay**, **Lưu**. Độ hiện 0–100%, giữ 2–6
+  giây. Mặc định thanh mờ 15% 20×120dp sát mép phải ở 35% chiều cao, giữ 4 giây.
+- **Lưu ý chạm:** chạm vào thanh không tới app bên dưới, nên đặt ở chỗ ít dùng. Thanh sát mép trên (chồng lên thanh
+  trạng thái) có thể không nhận chạm, trừ khi app đang toàn màn hình; màn kéo thả có cảnh báo.
 - **Ô Cài đặt nhanh:** nút "Thêm ô Khoanh tìm vào Cài đặt nhanh", hoặc kéo bảng Cài đặt nhanh xuống → sửa → kéo ô vào.
 - **Riêng tư:** chụp một khung hình rồi dừng chụp ngay; ảnh chỉ nằm trong bộ nhớ tạm của app, chỉ gửi tới app bạn chọn.
   App ngân hàng, video có bản quyền chặn chụp (ảnh đen) thì app báo lỗi.
@@ -222,12 +235,12 @@ Mỗi tiện ích là một module, chỉ phụ thuộc `core`; không tiện í
 
 | Module | Thư mục | Việc |
 |---|---|---|
-| `:app` | `app/` | App chủ: `PexApp.kt` (khởi động tiện ích đang bật), `PluginRegistry.kt` (danh sách tiện ích, bật/tắt), `MainActivity.kt` + `ui/PexScreen.kt` (tab Tiện ích, Cài đặt), `update/` (cập nhật trong app) |
+| `:app` | `app/` | App chủ: `PexApp.kt` (khởi động tiện ích đang bật), `PluginRegistry.kt` (danh sách tiện ích, bật/tắt), `MainActivity.kt` + `ui/PexScreen.kt` (tab Tiện ích, Cài đặt), `update/` (cập nhật trong app), `CrashLog.kt` (lỗi gần nhất) |
 | `:core:api` | `core/api/` | Hợp đồng tiện ích `Plugin.kt`, trạng thái bật/tắt `PluginSwitch.kt` |
 | `:core:ui` | `core/ui/` | Theme Material You và khung giao diện Compose dùng chung |
 | `:plugins:gmail` | `plugins/gmail/` | Tiện ích Gmail Assistant (bảng dưới) |
 | `:plugins:lunarcalendar` | `plugins/lunarcalendar/` | Tiện ích Lịch âm: `LunarCalendar.kt` (thuật toán Hồ Ngọc Đức, múi giờ +7, can chi, tiết khí), `Holidays.kt`, `MonthGrid.kt` + `DayText.kt`, `MainActivity.kt` (View dựng trong code), `MonthWidgetProvider.kt` (lịch tháng, báo thức nửa đêm), `DayWidgetProvider.kt` (ô ngày 1x1), `AppTheme.kt` (sáng/tối) |
-| `:plugins:circlesearch` | `plugins/circlesearch/` | Tiện ích Khoanh tìm: `TriggerZoneService.kt` (vùng kích hoạt nổi), `ZoneGeometry.kt` (vị trí vùng), `ConsentActivity.kt` + `CaptureService.kt` (xin quyền, chụp một khung hình), `SelectActivity.kt` + `CropMath.kt` (khoanh, khung bao), `ShareTargets.kt` (gửi Lens/Gemini qua FileProvider), `CaptureTileService.kt` (ô Cài đặt nhanh), `MainActivity.kt` (màn cài đặt Compose) |
+| `:plugins:circlesearch` | `plugins/circlesearch/` | Tiện ích Khoanh tìm: `TriggerZoneService.kt` (vùng kích hoạt nổi), `ZoneGeometry.kt` (vị trí, cỡ, toạ độ của thanh), `EditZoneActivity.kt` (màn kéo thả), `ConsentActivity.kt` + `CaptureService.kt` (xin quyền, chụp một khung hình), `SelectActivity.kt` + `CropMath.kt` (khoanh, khung bao), `ShareTargets.kt` (gửi Lens/Gemini qua FileProvider), `CaptureTileService.kt` (ô Cài đặt nhanh), `MainActivity.kt` (màn cài đặt Compose) |
 
 Thêm tiện ích: tạo module `plugins/<tên>/` (tài nguyên đặt tiền tố riêng), thêm vào `settings.gradle.kts`, cài đặt
 `Plugin`, thêm một dòng vào `PluginRegistry`.
