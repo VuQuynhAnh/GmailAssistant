@@ -73,9 +73,24 @@ object ResultText {
     /** Quản trị viên Google Workspace của công ty chặn app đọc Gmail (NTF-UC01/BR-10). */
     const val ADMIN_BLOCKED = "admin_blocked"
 
+    /**
+     * Thông báo của app (hoặc kênh Thư mới / Tin Chat mới) đang tắt: chưa xét thư, giữ nguyên mốc để cho phép lại
+     * thì báo đủ (NTF-UC01/BR-7).
+     */
+    const val NOTIFY_OFF = "notify_off"
+
+    /** Đang giãn lần tự kiểm vì Google vừa giới hạn tần suất hoặc lỗi máy chủ (NTF-UC01/BR-12). */
+    const val BACKOFF = "backoff"
+
+    /** Lý do Google trả kèm 403 khi vượt hạn mức tần suất: xử lý như 429. */
+    private val RATE_LIMIT_REASONS = setOf("rateLimitExceeded", "userRateLimitExceeded")
+
     /** Lỗi HTTP → mã kết quả; 403 lý do `domainPolicy` là IT tắt truy cập Gmail cho app. */
-    fun httpResult(code: Int, reason: String?): String =
-        if (code == 403 && reason == "domainPolicy") ADMIN_BLOCKED else "http_$code"
+    fun httpResult(code: Int, reason: String?): String = when {
+        code == 403 && reason == "domainPolicy" -> ADMIN_BLOCKED
+        code == 403 && reason in RATE_LIMIT_REASONS -> "http_429"
+        else -> "http_$code"
+    }
 
     /** Chưa cấp quyền đọc Chat (hoặc Google báo thiếu quyền): bấm Cấp quyền Chat. */
     const val CHAT_GRANT = "chat_grant"
@@ -122,6 +137,9 @@ object ResultText {
         reauth || code == "auth_ui" ->
             "Quyền đọc thư đã hết hạn (app còn ở chế độ Testing của Google nên 7 ngày hết một lần). Bấm Cấp lại quyền. " +
                 "Tài khoản công ty mà Google báo bị quản trị viên chặn thì chỉ IT mở được."
+        code == NOTIFY_OFF ->
+            "Thông báo của app, hoặc kênh Thư mới / Tin Chat mới, đang tắt nên app chưa xét thư, tin mới. " +
+                "Cho phép lại (tab Tổng quan → Cần xử lý) thì lần kiểm sau báo các thư, tin đang chờ."
         code == "http_403" -> "Google từ chối (403): kiểm Gmail API đã bật trong project Google Cloud."
         code == CHAT_BLOCKED ->
             "Google từ chối đọc Chat (403) dù đã cấp quyền: thường do quản trị viên (IT) công ty chặn, chỉ IT mở được. " +
@@ -192,6 +210,8 @@ object ResultText {
         code == CHAT_GRANT -> "Cần cấp quyền Chat"
         code == CHAT_NO_APP -> "Cần cấu hình Chat app trong Google Cloud"
         code == CHAT_API_OFF -> "Cần bật Google Chat API"
+        code == NOTIFY_OFF -> "Thông báo đang tắt · chờ tới khi cho phép"
+        code == BACKOFF -> "Google giới hạn hoặc đang lỗi · tạm giãn lần kiểm"
         code.startsWith("auth_") -> "Không lấy được quyền (${code.removePrefix("auth_")})"
         code == "http_401" -> "Quyền hết hạn (401)"
         code == "http_403" -> "Bị từ chối (403): Gmail API chưa bật hoặc bị chặn"
@@ -246,10 +266,12 @@ object ResultText {
         }
     }
 
-    fun widgetTitle(enabled: Boolean, hasAccounts: Boolean, problem: Boolean, checking: Boolean): String = when {
+    /** [stale]: trong giờ thông báo mà lâu không kiểm được (NTF-UC01/BR-13), nặng hơn lỗi của một tài khoản. */
+    fun widgetTitle(enabled: Boolean, hasAccounts: Boolean, problem: Boolean, checking: Boolean, stale: Boolean = false): String = when {
         checking -> "Đang kiểm…"
         !enabled -> "Đã tắt theo dõi"
         !hasAccounts -> "Chưa có tài khoản"
+        stale -> "Lâu chưa kiểm được"
         problem -> "Có tài khoản cần xử lý"
         else -> "Đang theo dõi"
     }

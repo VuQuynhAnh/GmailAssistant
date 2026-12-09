@@ -68,6 +68,28 @@ class Prefs(context: Context) {
         accounts = accounts.filterNot { it == email }
         sp.edit().remove("hid_$email").remove("reauth_$email").remove("blocked_$email")
             .remove("chat_since_$email").remove("chat_me_$email").remove("chat_blocked_$email").apply()
+        clearBackoff(gmailSource(email))
+        clearBackoff(chatSource(email))
+    }
+
+    /** Nguồn có giãn lần thử riêng: Gmail và Chat của cùng tài khoản giãn độc lập (NTF-UC01/BR-12). */
+    fun gmailSource(email: String) = email
+
+    fun chatSource(email: String) = "chat:$email"
+
+    /** Lần tự kiểm được gọi lại [source] từ thời điểm này; 0 khi không giãn. */
+    fun backoffUntil(source: String): Long = sp.getLong("backoff_until_$source", 0)
+
+    /** Số lần liền nhau Google giới hạn hoặc lỗi máy chủ với [source]. */
+    fun backoffFailures(source: String): Int = sp.getInt("backoff_failures_$source", 0)
+
+    fun setBackoff(source: String, untilMs: Long, failures: Int) =
+        sp.edit().putLong("backoff_until_$source", untilMs).putInt("backoff_failures_$source", failures).apply()
+
+    fun clearBackoff(source: String) {
+        if (sp.contains("backoff_failures_$source")) {
+            sp.edit().remove("backoff_until_$source").remove("backoff_failures_$source").apply()
+        }
     }
 
     fun historyId(email: String): String? = sp.getString("hid_$email", null)

@@ -165,6 +165,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Lâu không kiểm được thư: đặt lại lịch kiểm ngay (màn hình đang mở nên được bật cả dịch vụ nền). Lặp lại nhiều
+     * lần thì do hệ thống chặn chạy nền, phải chỉnh cài đặt của ColorOS (NTF-UC02/BR-2).
+     */
+    internal fun restartChecks() {
+        RunLog.event(this, "restart", "user")
+        GmailPlugin.restartSchedule(this)
+        say("Đã đặt lại lịch kiểm. Còn lặp lại thì xem tab Hướng dẫn → Giữ app chạy nền trên ColorOS")
+        refresh()
+    }
+
     // ---------- Tài khoản ----------
 
     internal fun addAccount() {
@@ -280,9 +291,9 @@ class MainActivity : ComponentActivity() {
 
     internal fun openAppSettings() = openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
 
-    internal fun openNotificationSettings() {
+    internal fun openNotificationSettings(channel: String = Notifier.CH_MAIL) {
         try {
-            startActivity(Notifier.channelSettingsIntent(this))
+            startActivity(Notifier.channelSettingsIntent(this, channel))
         } catch (e: Exception) {
             openAppSettings()
         }

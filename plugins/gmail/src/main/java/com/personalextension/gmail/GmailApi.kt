@@ -4,6 +4,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONObject
 
 /**
@@ -11,14 +12,25 @@ import org.json.JSONObject
  * messages.get dạng metadata 20 (dạng full 60), nên không bao giờ tải nội dung thư.
  */
 class GmailApi(private val http: OkHttpClient) {
-    /** [reason]: mã lý do Google trả kèm (vd `domainPolicy`), chỉ mã chứ không giữ câu lỗi. */
-    class HttpError(val code: Int, val reason: String? = null) : Exception("HTTP $code")
+    /**
+     * [reason]: mã lý do Google trả kèm (vd `domainPolicy`), chỉ mã chứ không giữ câu lỗi.
+     * [retryAfterMs]: Google bảo chờ bao lâu mới gọi lại (header `Retry-After`), 0 khi không nói (NTF-UC01/BR-12).
+     */
+    class HttpError(val code: Int, val reason: String? = null, val retryAfterMs: Long = 0) : Exception("HTTP $code")
 
     companion object {
         private val REASON = Regex("\"reason\"\\s*:\\s*\"([A-Za-z0-9_]+)\"")
 
         /** Mã lý do đầu tiên trong thân lỗi JSON của Google; không đọc được thì `null`. */
         fun errorReason(body: String?): String? = body?.let { REASON.find(it)?.groupValues?.get(1) }
+
+        /** Header `Retry-After` dạng số giây → mili giây; dạng ngày giờ hoặc không có thì 0 (dùng mức giãn mặc định). */
+        fun retryAfterMs(header: String?): Long =
+            header?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.times(1000) ?: 0
+
+        /** Lỗi HTTP của Google (Gmail hay Chat) → [HttpError] chỉ giữ mã, mã lý do và thời gian bảo chờ. */
+        fun httpError(response: Response): HttpError =
+            HttpError(response.code, errorReason(response.body?.string()), retryAfterMs(response.header("Retry-After")))
     }
 
     data class Profile(val email: String, val historyId: String)
@@ -110,7 +122,7 @@ class GmailApi(private val http: OkHttpClient) {
         val request = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
         http.newCall(request).execute().use { response ->
             // Không đưa nội dung lỗi vào nhật ký: chỉ mã HTTP và mã lý do
-            if (!response.isSuccessful) throw HttpError(response.code, errorReason(response.body?.string()))
+            if (!response.isSuccessful) throw httpError(response)
             return JSONObject(response.body?.string() ?: "{}")
         }
     }

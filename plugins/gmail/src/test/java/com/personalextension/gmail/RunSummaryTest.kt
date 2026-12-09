@@ -135,6 +135,24 @@ class RunSummaryTest {
         assertEquals("Chưa có tài khoản", ResultText.widgetTitle(enabled = true, hasAccounts = false, problem = false, checking = false))
         assertEquals("Có tài khoản cần xử lý", ResultText.widgetTitle(enabled = true, hasAccounts = true, problem = true, checking = false))
         assertEquals("Đang theo dõi", ResultText.widgetTitle(enabled = true, hasAccounts = true, problem = false, checking = false))
+        // SC: NTF-UC02-SC8
+        assertEquals(
+            "Lâu chưa kiểm được",
+            ResultText.widgetTitle(enabled = true, hasAccounts = true, problem = true, checking = false, stale = true),
+        )
+    }
+
+    @Test
+    fun `thông báo đang tắt và đang giãn lần kiểm là có vấn đề, có lời giải thích`() {
+        // SC: NTF-UC01-SC11, NTF-UC01-SC13
+        assertTrue(ResultText.isProblem(ResultText.NOTIFY_OFF))
+        assertTrue(ResultText.isProblem(ResultText.BACKOFF))
+        assertEquals("Thông báo đang tắt · chờ tới khi cho phép", ResultText.describe(ResultText.NOTIFY_OFF))
+        assertTrue(ResultText.describe(ResultText.BACKOFF).contains("giãn"))
+        // Thông báo tắt thì người dùng phải xử lý: có chú thích; giãn lần kiểm tự hết nên không có
+        assertTrue(ResultText.accountNotice(ResultText.NOTIFY_OFF, reauth = false)!!.contains("Cho phép lại"))
+        assertNull(ResultText.accountNotice(ResultText.BACKOFF, reauth = false))
+        assertEquals(AccountStatus.NOT_CONNECTED, ResultText.accountStatus(AccountOutcome("a", ResultText.NOTIFY_OFF), reauth = false))
     }
 
     @Test

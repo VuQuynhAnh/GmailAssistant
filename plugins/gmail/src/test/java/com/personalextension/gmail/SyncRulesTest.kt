@@ -1,0 +1,86 @@
+package com.personalextension.gmail
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+
+class SyncRulesTest {
+    private val zone = ZoneOffset.ofHours(7)
+    private val day = NotifySchedule.parse("07:00-22:00")
+    private fun t(d: Int, h: Int, m: Int) = LocalDateTime.of(2026, 12, d, h, m)
+    private fun ms(d: Int, h: Int, m: Int) = t(d, h, m).toInstant(zone).toEpochMilli()
+    private val MIN = 60_000L
+
+    @Test
+    fun `quá 20 thư mới thì phần vượt chỉ báo chung một thông báo`() {
+        // SC: NTF-UC01-SC12
+        assertEquals(5, SyncRules.overflow(25))
+        assertEquals(0, SyncRules.overflow(20))
+        assertEquals(0, SyncRules.overflow(3))
+        assertEquals(listOf("m6", "m7"), SyncRules.newest(listOf("m1", "m2", "m3", "m4", "m5", "m6", "m7"), 2))
+    }
+
+    @Test
+    fun `Google giới hạn tần suất hoặc lỗi máy chủ thì giãn lần kiểm`() {
+        // SC: NTF-UC01-SC13
+        assertTrue(SyncRules.isThrottle("http_429"))
+        assertTrue(SyncRules.isThrottle("http_503"))
+        assertFalse(SyncRules.isThrottle("http_403"))
+        assertFalse(SyncRules.isThrottle("no_net"))
+        assertFalse(SyncRules.isThrottle("ok"))
+        assertEquals("http_429", ResultText.httpResult(403, "rateLimitExceeded"))
+        assertEquals("http_429", ResultText.httpResult(403, "userRateLimitExceeded"))
+    }
+
+    @Test
+    fun `thời gian giãn nhân đôi, tối đa 30 phút, theo Retry-After nếu lâu hơn`() {
+        assertEquals(2 * MIN, SyncRules.backoffMs(1))
+        assertEquals(4 * MIN, SyncRules.backoffMs(2))
+        assertEquals(8 * MIN, SyncRules.backoffMs(3))
+        assertEquals(16 * MIN, SyncRules.backoffMs(4))
+        assertEquals(30 * MIN, SyncRules.backoffMs(5))
+        assertEquals(30 * MIN, SyncRules.backoffMs(40))
+        assertEquals(10 * MIN, SyncRules.backoffMs(1, retryAfterMs = 10 * MIN))
+        assertEquals(30 * MIN, SyncRules.backoffMs(1, retryAfterMs = 120 * MIN))
+        assertEquals(120_000L, GmailApi.retryAfterMs(" 120 "))
+        assertEquals(0L, GmailApi.retryAfterMs("Wed, 09 Dec 2026 10:00:00 GMT"))
+        assertEquals(0L, GmailApi.retryAfterMs(null))
+    }
+
+    @Test
+    fun `đang giãn thì lần tự kiểm bỏ qua, bấm tay vẫn kiểm`() {
+        // SC: NTF-UC01-SC13
+        val now = ms(9, 10, 0)
+        assertTrue(SyncRules.skipBackoff(now + MIN, now, "alarm"))
+        assertTrue(SyncRules.skipBackoff(now + MIN, now, "service"))
+        assertFalse(SyncRules.skipBackoff(now + MIN, now, "manual"))
+        assertFalse(SyncRules.skipBackoff(now + MIN, now, "widget"))
+        assertFalse(SyncRules.skipBackoff(now - MIN, now, "alarm"))
+        assertFalse(SyncRules.skipBackoff(0, now, "alarm"))
+    }
+
+    @Test
+    fun `trong giờ thông báo quá 30 phút không kiểm được thì báo`() {
+        // SC: NTF-UC01-SC14
+        assertNull(SyncRules.staleMinutes(day, t(9, 10, 0), zone, ms(9, 9, 50)))
+        assertEquals(60L, SyncRules.staleMinutes(day, t(9, 10, 0), zone, ms(9, 9, 0)))
+        // Lần kiểm cuối của hôm trước không làm khung mới bị coi là lâu không kiểm
+        assertNull(SyncRules.staleMinutes(day, t(9, 7, 20), zone, ms(8, 21, 59)))
+        assertEquals(45L, SyncRules.staleMinutes(day, t(9, 7, 45), zone, ms(8, 21, 59)))
+        // Ngoài giờ thông báo không kiểm nên không tính
+        assertNull(SyncRules.staleMinutes(day, t(9, 23, 0), zone, ms(9, 12, 0)))
+    }
+
+    @Test
+    fun `người dùng dừng app thì phải đặt lại chuỗi kiểm`() {
+        // SC: NTF-UC01-SC15
+        assertTrue(SyncRules.stoppedByUser(listOf(10)))
+        assertTrue(SyncRules.stoppedByUser(listOf(3, 11)))
+        assertFalse(SyncRules.stoppedByUser(listOf(3, 13)))
+        assertFalse(SyncRules.stoppedByUser(emptyList()))
+    }
+}

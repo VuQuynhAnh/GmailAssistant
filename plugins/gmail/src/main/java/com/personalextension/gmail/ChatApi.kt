@@ -117,9 +117,7 @@ class ChatApi(private val http: OkHttpClient) {
         val request = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
         http.newCall(request).execute().use { response ->
             // Không đưa nội dung lỗi vào nhật ký: chỉ mã HTTP và mã lý do
-            if (!response.isSuccessful) {
-                throw GmailApi.HttpError(response.code, GmailApi.errorReason(response.body?.string()))
-            }
+            if (!response.isSuccessful) throw GmailApi.httpError(response)
             return JSONObject(response.body?.string() ?: "{}")
         }
     }

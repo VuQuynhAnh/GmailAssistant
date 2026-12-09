@@ -31,7 +31,9 @@ import com.personalextension.gmail.Notifier
 import com.personalextension.gmail.Prefs
 import com.personalextension.gmail.ResultText
 import com.personalextension.gmail.StatusWidget
+import com.personalextension.gmail.SyncRules
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 /** Một việc cần xử lý trên tab Tổng quan và hành động đưa tới chỗ xử lý. */
 private class Warning(val text: String, val action: () -> Unit)
@@ -65,10 +67,25 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
     accounts.filter { prefs.adminBlocked(it) }.forEach { warnings.add(Warning("$it bị IT công ty chặn, đã ngừng tự kiểm") { go(Tab.ACCOUNTS) }) }
     accounts.filter { prefs.chatBlocked(it) }.forEach { warnings.add(Warning("Chat của $it bị chặn, đã ngừng tự kiểm Chat") { go(Tab.ACCOUNTS) }) }
     if (schedule.isEmpty) warnings.add(Warning("Chưa đặt giờ thông báo nào") { go(Tab.ACCOUNTS) })
-    if (!Notifier.canPost(a)) warnings.add(Warning("Chưa cho phép thông báo") { a.requestNotifications() })
+    val canPost = Notifier.canPost(a)
+    // Kênh bị tắt thì app không xét thư/tin của kênh đó (NTF-UC01/BR-7) nên cũng là chưa báo được
+    val mailOn = Notifier.channelOn(a, Notifier.CH_MAIL)
+    if (!canPost) {
+        warnings.add(Warning("Chưa cho phép thông báo") { a.requestNotifications() })
+    } else {
+        if (!mailOn) warnings.add(Warning("Thông báo Thư mới đang tắt") { a.openNotificationSettings(Notifier.CH_MAIL) })
+        if (accounts.any { ChatFilter.isWorkspace(it) } && !Notifier.channelOn(a, Notifier.CH_CHAT)) {
+            warnings.add(Warning("Thông báo Tin Chat mới đang tắt") { a.openNotificationSettings(Notifier.CH_CHAT) })
+        }
+    }
     if (!AlarmScheduler.canExact(a)) warnings.add(Warning("Chưa cho phép báo thức chính xác") { a.requestExactAlarm() })
+    // Không bỏ tối ưu pin thì app vẫn chạy nhưng dễ bị hệ thống dồn lần kiểm: chỉ cảnh báo, không tính vào chấm tổng
+    if (!a.ignoringBattery()) warnings.add(Warning("Chưa bỏ tối ưu pin") { a.requestIgnoreBattery() })
+    // Trong giờ thông báo mà lâu không có lần kiểm nào: đặt lại lịch kiểm (NTF-UC01/BR-13)
+    val stale = if (enabled) SyncRules.staleMinutes(schedule, LocalDateTime.now(), ZoneId.systemDefault(), prefs.lastRunAt) else null
+    stale?.let { warnings.add(Warning("Đã $it phút chưa kiểm được thư") { a.restartChecks() }) }
     // Chấm tổng cùng bảng màu với tài khoản; tắt theo dõi thì xám
-    val systemProblem = schedule.isEmpty || !Notifier.canPost(a) || !AlarmScheduler.canExact(a)
+    val systemProblem = schedule.isEmpty || !mailOn || !AlarmScheduler.canExact(a) || stale != null
     val dot = if (!enabled) {
         MaterialTheme.colorScheme.outline
     } else {

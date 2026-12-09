@@ -85,10 +85,11 @@ object RunLog {
 
     /**
      * Ghi lý do process của app bị chết kể từ lần ghi trước (Android 11+). Đây là cách đo ColorOS có dừng app không:
-     * buộc dừng (USER_STOPPED), thiếu bộ nhớ, hay lý do riêng của hãng (OTHER).
+     * người dùng dừng (USER_REQUESTED, USER_STOPPED), thiếu bộ nhớ, hay lý do riêng của hãng (OTHER).
+     * Trả về mã lý do của các lần chết mới ghi, để bên gọi biết có phải đặt lại báo thức không (NTF-UC01/BR-13).
      */
-    fun recordExitReasons(context: Context) {
-        if (Build.VERSION.SDK_INT < 30) return
+    fun recordExitReasons(context: Context): List<Int> {
+        if (Build.VERSION.SDK_INT < 30) return emptyList()
         val prefs = Prefs(context)
         val am = context.getSystemService(ActivityManager::class.java)
         val infos = am.getHistoricalProcessExitReasons(context.packageName, 0, 16)
@@ -105,6 +106,7 @@ object RunLog {
             )
         }
         infos.lastOrNull()?.let { prefs.lastExitTs = it.timestamp }
+        return infos.map { it.reason }
     }
 
     private fun reasonName(reason: Int): String = when (reason) {

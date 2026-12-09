@@ -37,6 +37,13 @@ class WatchdogWorker(context: Context, params: WorkerParameters) : Worker(contex
             RunLog.event(ctx, "chain_broken", "since_last_s=${sinceLast / 1000}")
             AlarmScheduler.scheduleIn(ctx, 5_000, "watchdog")
         }
+        // Đặt lại chuỗi mà vẫn quá lâu không kiểm được: báo người dùng, vì thông báo thư lúc này không đáng tin
+        // (NTF-UC01/BR-13). Lần kiểm kế tiếp tự gỡ thông báo
+        SyncRules.staleMinutes(prefs.schedule, LocalDateTime.now(), ZoneId.systemDefault(), prefs.lastRunAt)?.let {
+            RunLog.event(ctx, "stale", "min=$it")
+            Notifier.stale(ctx, it)
+            StatusWidget.update(ctx)
+        }
         return Result.success()
     }
 

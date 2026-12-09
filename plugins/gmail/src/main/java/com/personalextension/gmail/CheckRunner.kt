@@ -23,13 +23,17 @@ object CheckRunner {
             .build()
     }
 
-    /** Thư mới nhiều hơn mức này trong một lần (vd sau khi mất mạng lâu) thì chỉ lấy metadata chừng ấy thư. */
-    private const val MAX_META_PER_ACCOUNT = 20
-
     /** Báo thức chỉ giữ máy thức một lúc; quá ngân sách này thì bỏ các tài khoản còn lại tới lần sau. */
     private const val TIME_BUDGET_MS = 40_000L
 
-    private data class AccountResult(val code: String, val newCount: Int = 0, val notified: Int = 0, val maxLatencySec: Long = -1)
+    /** [retryAfterMs]: Google bảo chờ bao lâu (header `Retry-After`) khi giới hạn tần suất (NTF-UC01/BR-12). */
+    private data class AccountResult(
+        val code: String,
+        val newCount: Int = 0,
+        val notified: Int = 0,
+        val maxLatencySec: Long = -1,
+        val retryAfterMs: Long = 0,
+    )
 
     /** Tối đa số phòng Chat đọc tin trong một lần kiểm, và số tin mỗi phòng: giữ lần kiểm ngắn. */
     private const val MAX_CHAT_SPACES = 15
@@ -77,29 +81,38 @@ object CheckRunner {
                 outcomes.add(AccountOutcome(email, ResultText.ADMIN_BLOCKED))
                 return@forEachIndexed
             }
-            val r = try {
-                checkAccount(context, api, prefs, seen, email)
-            } catch (e: GmailApi.HttpError) {
-                AccountResult(ResultText.httpResult(e.code, e.reason))
-            } catch (e: java.io.IOException) {
-                AccountResult(if (state.net == "none") "no_net" else "io_${e.javaClass.simpleName}")
-            } catch (e: Exception) {
-                // Một tài khoản lỗi không làm dừng các tài khoản khác (NTF-UC01/BR-9)
-                AccountResult("err_${e.javaClass.simpleName}")
+            val gmailSource = prefs.gmailSource(email)
+            val r = if (SyncRules.skipBackoff(prefs.backoffUntil(gmailSource), System.currentTimeMillis(), trigger)) {
+                AccountResult(ResultText.BACKOFF)
+            } else {
+                try {
+                    checkAccount(context, api, prefs, seen, email)
+                } catch (e: GmailApi.HttpError) {
+                    AccountResult(ResultText.httpResult(e.code, e.reason), retryAfterMs = e.retryAfterMs)
+                } catch (e: java.io.IOException) {
+                    AccountResult(if (state.net == "none") "no_net" else "io_${e.javaClass.simpleName}")
+                } catch (e: Exception) {
+                    // Một tài khoản lỗi không làm dừng các tài khoản khác (NTF-UC01/BR-9)
+                    AccountResult("err_${e.javaClass.simpleName}")
+                }
             }
             results.add("$tag:${r.code}")
             trackAdminBlock(context, prefs, email, r.code, trigger)
+            trackBackoff(prefs, gmailSource, r)
 
             // Chat chỉ có ở tài khoản Workspace; lỗi Chat không ảnh hưởng phần Gmail (NTF-UC01/BR-9)
             var chat = AccountResult("")
             if (ChatFilter.isWorkspace(email)) {
+                val chatSource = prefs.chatSource(email)
                 chat = when {
                     System.currentTimeMillis() - start > TIME_BUDGET_MS -> AccountResult("skip_time")
                     ResultText.skipBlocked(prefs.chatBlocked(email), trigger) -> AccountResult(ResultText.CHAT_BLOCKED)
+                    SyncRules.skipBackoff(prefs.backoffUntil(chatSource), System.currentTimeMillis(), trigger) ->
+                        AccountResult(ResultText.BACKOFF)
                     else -> try {
                         checkChat(context, prefs, seen, email)
                     } catch (e: GmailApi.HttpError) {
-                        AccountResult(ResultText.chatHttpResult(e.code, e.reason))
+                        AccountResult(ResultText.chatHttpResult(e.code, e.reason), retryAfterMs = e.retryAfterMs)
                     } catch (e: java.io.IOException) {
                         AccountResult(if (state.net == "none") "no_net" else "io_${e.javaClass.simpleName}")
                     } catch (e: Exception) {
@@ -108,6 +121,7 @@ object CheckRunner {
                 }
                 results.add("${tag}c:${chat.code}")
                 trackChatBlock(context, prefs, email, chat.code, trigger)
+                trackBackoff(prefs, chatSource, chat)
             }
             outcomes.add(AccountOutcome(email, r.code, r.newCount, r.notified, chat.code, chat.notified))
             newCount += r.newCount + chat.newCount
@@ -147,8 +161,25 @@ object CheckRunner {
                 "duration_ms" to System.currentTimeMillis() - start,
             ),
         )
+        // App vừa kiểm được: bỏ cảnh báo lâu không kiểm được (NTF-UC01/BR-13)
+        Notifier.cancelStale(context)
         StatusWidget.update(context)
         RunLog.pruneIfDue(context)
+    }
+
+    /**
+     * Google giới hạn tần suất hoặc máy chủ lỗi: giãn lần tự kiểm sau của nguồn này (2, 4, 8… tối đa 30 phút), để
+     * không gọi dồn dập làm tốn pin, dữ liệu và kéo dài giới hạn. Kiểm được bình thường thì về chu kỳ cũ; lỗi khác
+     * (mạng…) không đổi trạng thái giãn (NTF-UC01/BR-12).
+     */
+    private fun trackBackoff(prefs: Prefs, source: String, r: AccountResult) {
+        when {
+            SyncRules.isThrottle(r.code) -> {
+                val failures = prefs.backoffFailures(source) + 1
+                prefs.setBackoff(source, System.currentTimeMillis() + SyncRules.backoffMs(failures, r.retryAfterMs), failures)
+            }
+            !ResultText.isProblem(r.code) -> prefs.clearBackoff(source)
+        }
     }
 
     /**
@@ -204,6 +235,8 @@ object CheckRunner {
             prefs.setChatSince(email, checkStart)
             return AccountResult("init")
         }
+        // Thông báo Chat đang tắt: chưa xét tin, giữ mốc để cho phép lại thì báo đủ (NTF-UC01/BR-7)
+        if (!Notifier.channelOn(context, Notifier.CH_CHAT)) return AccountResult(ResultText.NOTIFY_OFF)
 
         val active = spaces.filter { it.lastActiveMs > since }.sortedByDescending { it.lastActiveMs }.take(MAX_CHAT_SPACES)
         var me = prefs.chatMe(email)
@@ -265,14 +298,18 @@ object CheckRunner {
             prefs.setHistoryId(email, api.profile(token).historyId)
             return AccountResult("init")
         }
+        // Thông báo thư đang tắt: chưa xét thư, không dời mốc. Nếu xét thì thư bị ghi "đã báo" mà người dùng không
+        // thấy, cho phép lại cũng không báo nữa (NTF-UC01/BR-7)
+        if (!Notifier.channelOn(context, Notifier.CH_MAIL)) return AccountResult(ResultText.NOTIFY_OFF)
 
         val history = try {
             api.history(token, startId)
         } catch (e: GmailApi.HttpError) {
             when (e.code) {
-                // Mốc hết hạn: lấy mốc mới, bỏ qua thư trong khoảng bị mất thay vì báo dồn (BR-8)
+                // Mốc hết hạn: lấy mốc mới, không báo dồn thư trong khoảng bị mất, nhưng nói để người dùng tự xem (BR-8)
                 404 -> {
                     prefs.setHistoryId(email, api.profile(token).historyId)
+                    Notifier.resynced(context, email)
                     return AccountResult("resync")
                 }
                 401 -> GoogleAuth.clearToken(context, token)
@@ -283,7 +320,10 @@ object CheckRunner {
         var maxLatency = -1L
         val toNotify = mutableListOf<GmailApi.Meta>()
         val fresh = history.messageIds.filter { "$email|$it" !in seen }
-        for (id in fresh.take(MAX_META_PER_ACCOUNT)) {
+        // Quá nhiều thư một lần (vd sau khi mất mạng lâu): báo từng thư cho các thư mới nhất, phần còn lại báo chung
+        // một thông báo, vì mốc vẫn dời qua chúng (NTF-UC01/BR-11)
+        val more = SyncRules.overflow(fresh.size)
+        for (id in SyncRules.newest(fresh)) {
             val meta = try {
                 api.meta(token, id)
             } catch (e: GmailApi.HttpError) {
@@ -299,6 +339,7 @@ object CheckRunner {
         prefs.saveSeen(seen)
         // Nhiều thư một lúc (vd thư đến trong giờ nghỉ) thì báo gộp, chỉ kêu một lần (NTF-UC01/BR-1)
         val notified = Notifier.mails(context, email, toNotify)
+        Notifier.moreMails(context, email, more, alert = notified == 0)
         if (notified > 0) {
             toNotify.filter { it.internalDate > 0 }.forEach {
                 maxLatency = maxOf(maxLatency, (System.currentTimeMillis() - it.internalDate) / 1000)

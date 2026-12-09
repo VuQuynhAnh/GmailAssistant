@@ -220,6 +220,14 @@ thứ cần tìm → chọn **Google Lens**, **Gemini** hoặc **Chia sẻ…** 
 
 Đây là mục tiêu. Android/ColorOS quyết định giờ chạy thật; PoC đo xem thực tế giãn tới đâu.
 
+Chống sót thư khi chạy nền:
+- Thông báo (hoặc kênh **Thư mới** / **Tin Chat mới**) đang tắt thì app chưa xét thư và giữ mốc; cho phép lại là lần kiểm sau báo đủ.
+- Mỗi lần kiểm báo riêng 20 thư mới nhất mỗi tài khoản; nhiều hơn thì thêm một thông báo "Còn n thư mới khác".
+- App quá lâu không kiểm được (Google không còn giữ mốc): thông báo "Có thể đã bỏ lỡ thư", không báo dồn thư cũ.
+- Google giới hạn tần suất hoặc lỗi máy chủ: giãn lần tự kiểm 2, 4, 8, 16, tối đa 30 phút; Kiểm ngay vẫn chạy.
+- Trong giờ thông báo quá 30 phút không kiểm được: thông báo "Lâu chưa kiểm được thư", widget và tab Tổng quan cảnh báo.
+- Bị Buộc dừng rồi mở lại app: app tự đặt lại lịch kiểm sau vài giây.
+
 ## Build (cho người sửa code)
 
 GitHub Actions (`.github/workflows/android.yml`): Java 17, Gradle 8.11.1.
@@ -259,7 +267,8 @@ Tiện ích Gmail Assistant (`plugins/gmail/src/main/java/com/personalextension/
 | `NotifySchedule.kt` | Giờ thông báo, lần kiểm kế tiếp |
 | `AlarmScheduler.kt`, `CheckReceiver.kt` | Chuỗi báo thức chính xác (chế độ A) |
 | `DayService.kt` | Dịch vụ nền trong giờ thông báo (chế độ B) |
-| `RecoveryReceiver.kt`, `WatchdogWorker.kt` | Đặt lại lịch sau khởi động lại, cập nhật, chuỗi đứt |
+| `RecoveryReceiver.kt`, `WatchdogWorker.kt` | Đặt lại lịch sau khởi động lại, cập nhật, chuỗi đứt; báo khi lâu không kiểm được |
+| `SyncRules.kt` | Quy tắc chống sót thư: giới hạn mỗi lần, giãn lần thử, lâu không kiểm được, bị Buộc dừng |
 | `CheckRunner.kt` | Một lần kiểm mọi tài khoản, ghi nhật ký |
 | `GoogleAuth.kt`, `GmailApi.kt` | Quyền đọc Gmail qua Google Play services, gọi Gmail REST API |
 | `ChatApi.kt`, `ChatFilter.kt` | Đọc Google Chat (tài khoản Workspace), lọc tin theo cài đặt thông báo từng phòng |

@@ -28,8 +28,16 @@ object GmailPlugin : Plugin {
         Notifier.createChannels(context)
         // Mỗi lần process khởi động lại là dịp ghi lý do lần trước nó bị chết (đo ColorOS dừng app)
         RunLog.event(context, "process_start")
-        RunLog.recordExitReasons(context)
-        if (Prefs(context).enabled) WatchdogWorker.enqueue(context)
+        val exits = RunLog.recordExitReasons(context)
+        if (!Prefs(context).enabled) return
+        WatchdogWorker.enqueue(context)
+        if (SyncRules.stoppedByUser(exits)) {
+            // Bị buộc dừng thì Android đã huỷ mọi báo thức; process chỉ chạy lại khi người dùng mở app, nên đặt lại
+            // chuỗi kiểm ngay thay vì đợi bộ gác 15 phút. Báo thức đặt từ đây cũng bật lại được dịch vụ nền (chế độ B)
+            // (NTF-UC01/BR-13)
+            AlarmScheduler.scheduleIn(context, 5_000, "user_stop")
+            RunLog.event(context, "recover", "user_stop")
+        }
     }
 
     /** Bật lại tiện ích: người dùng vẫn để "Đang theo dõi" thì chạy lại lịch kiểm như trước khi tắt. */

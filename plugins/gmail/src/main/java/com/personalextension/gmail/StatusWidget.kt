@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
@@ -42,7 +43,9 @@ class StatusWidget : AppWidgetProvider() {
             val summary = prefs.lastSummary
             val accounts = prefs.accounts
             val problem = summary?.hasProblem == true || accounts.any { prefs.needsReauth(it) }
-            val title = ResultText.widgetTitle(prefs.enabled, accounts.isNotEmpty(), problem, checking)
+            // Bộ gác vẽ lại tiện ích khi lâu không kiểm được (NTF-UC01/BR-13)
+            val stale = SyncRules.staleMinutes(prefs.schedule, LocalDateTime.now(), ZoneId.systemDefault(), prefs.lastRunAt) != null
+            val title = ResultText.widgetTitle(prefs.enabled, accounts.isNotEmpty(), problem, checking, stale)
             val detail = ResultText.widgetDetail(
                 summary?.ts ?: prefs.lastRunAt,
                 summary?.notified ?: 0,
@@ -52,7 +55,7 @@ class StatusWidget : AppWidgetProvider() {
             val v = RemoteViews(context.packageName, R.layout.gmail_widget_status)
             v.setTextViewText(R.id.widget_title, title)
             v.setTextViewText(R.id.widget_detail, detail)
-            val warn = !checking && (problem || !prefs.enabled || accounts.isEmpty())
+            val warn = !checking && (problem || stale || !prefs.enabled || accounts.isEmpty())
             v.setTextColor(R.id.widget_title, context.getColor(if (warn) R.color.gmail_widget_warn else R.color.gmail_widget_text))
 
             val open = PendingIntent.getActivity(

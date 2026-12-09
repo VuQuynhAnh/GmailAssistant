@@ -32,6 +32,9 @@ object Notifier {
     private const val TAG_MAIL = "mail"
     private const val TAG_SUMMARY = "mail-summary"
     private const val TAG_BLOCKED = "admin-blocked"
+    private const val TAG_MORE = "mail-more"
+    private const val TAG_RESYNC = "resync"
+    private const val TAG_STALE = "stale"
 
     /** Màu nhấn của app (xanh của icon), cho tên app và nút trên thông báo. */
     const val ACCENT = 0xFF1A73E8.toInt()
@@ -68,11 +71,103 @@ object Notifier {
         Build.VERSION.SDK_INT < 33 ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    /** Trang cài đặt của kênh "Thư mới": ColorOS thường tắt sẵn thông báo nổi và thông báo màn khoá cho app mới cài. */
-    fun channelSettingsIntent(context: Context): Intent =
+    /**
+     * Thông báo của [channel] thực sự hiện được: có quyền, thông báo của app không bị tắt, kênh không bị tắt.
+     * Chưa hiện được thì app chưa xét thư/tin của kênh đó, để không đánh dấu "đã báo" mà người dùng không thấy (NTF-UC01/BR-7).
+     */
+    fun channelOn(context: Context, channel: String): Boolean {
+        if (!canPost(context)) return false
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (!nm.areNotificationsEnabled()) return false
+        // Kênh chưa tạo (chưa mở app lần nào sau khi cài) thì lần phát đầu tạo với mức mặc định của app: coi như bật
+        return nm.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    /**
+     * Trang cài đặt của một kênh ("Thư mới" mặc định): ColorOS thường tắt sẵn thông báo nổi và thông báo màn khoá
+     * cho app mới cài.
+     */
+    fun channelSettingsIntent(context: Context, channel: String = CH_MAIL): Intent =
         Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            .putExtra(Settings.EXTRA_CHANNEL_ID, CH_MAIL)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, channel)
+
+    /**
+     * Thư mới vượt giới hạn của một lần kiểm (NTF-UC01/BR-11): các thư cũ hơn không báo từng thư mà gom vào một
+     * thông báo trong nhóm thư của tài khoản. [alert]: kêu khi lần này không có thư lẻ nào được báo (các thư vừa lấy
+     * đều bị lọc), còn không thì im vì thư lẻ / tóm tắt đã kêu.
+     */
+    fun moreMails(context: Context, email: String, count: Int, alert: Boolean) {
+        if (count <= 0 || !canPost(context)) return
+        val text = "Mở Gmail để xem; app chỉ báo riêng ${SyncRules.MAX_MAIL_PER_RUN} thư mới nhất mỗi lần kiểm."
+        val n = Notification.Builder(context, CH_MAIL)
+            .setSmallIcon(R.drawable.gmail_ic_notify)
+            .setColor(ACCENT)
+            .setContentTitle("Còn $count thư mới khác")
+            .setContentText(text)
+            .setSubText(email)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setCategory(Notification.CATEGORY_EMAIL)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion(context, "Có thư mới", email))
+            .setGroup("mail:$email")
+            .setGroupAlertBehavior(if (alert) Notification.GROUP_ALERT_ALL else Notification.GROUP_ALERT_SUMMARY)
+            .setContentIntent(openPackage(context, "$email|more".hashCode(), true, GMAIL_PACKAGE))
+            .setAutoCancel(true)
+            .build()
+        context.getSystemService(NotificationManager::class.java).notify(TAG_MORE, email.hashCode(), n)
+    }
+
+    /**
+     * Mốc đồng bộ hết hạn (app lâu không kiểm được tài khoản): không báo dồn thư cũ nhưng nói để người dùng tự mở
+     * Gmail xem, vì app không còn biết thư nào tới trong khoảng đó (NTF-UC01/BR-8).
+     */
+    fun resynced(context: Context, email: String) {
+        if (!canPost(context)) return
+        val n = Notification.Builder(context, CH_STATUS)
+            .setSmallIcon(R.drawable.gmail_ic_notify)
+            .setColor(ACCENT)
+            .setContentTitle("Có thể đã bỏ lỡ thư")
+            .setContentText(email)
+            .setStyle(
+                Notification.BigTextStyle().bigText(
+                    "$email\nApp quá lâu không kiểm được tài khoản này nên Google không còn giữ danh sách thư mới " +
+                        "trong khoảng đó. Mở Gmail để xem thư có thể đã bỏ lỡ; từ giờ app báo thư mới như thường.",
+                ),
+            )
+            .setContentIntent(openPackage(context, "$email|resync".hashCode(), true, GMAIL_PACKAGE))
+            .setAutoCancel(true)
+            .build()
+        context.getSystemService(NotificationManager::class.java).notify(TAG_RESYNC, email.hashCode(), n)
+    }
+
+    /**
+     * Trong giờ thông báo đã [minutes] phút không có lần kiểm nào (NTF-UC01/BR-13): báo để người dùng biết thông báo
+     * thư đang không đáng tin. Cập nhật cùng một thông báo, chỉ kêu lần đầu; lần kiểm kế tiếp gỡ đi.
+     */
+    fun stale(context: Context, minutes: Long) {
+        if (!canPost(context)) return
+        val n = Notification.Builder(context, CH_STATUS)
+            .setSmallIcon(R.drawable.gmail_ic_notify)
+            .setColor(ACCENT)
+            .setContentTitle("Lâu chưa kiểm được thư")
+            .setContentText("Đã $minutes phút app không kiểm được thư trong giờ thông báo")
+            .setStyle(
+                Notification.BigTextStyle().bigText(
+                    "Đã $minutes phút app không kiểm được thư trong giờ thông báo, có thể hệ thống đang chặn chạy nền. " +
+                        "Mở app → Tổng quan → Cần xử lý để đặt lại lịch kiểm; lặp lại thì xem tab Hướng dẫn → " +
+                        "Giữ app chạy nền trên ColorOS.",
+                ),
+            )
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openApp(context))
+            .setAutoCancel(true)
+            .build()
+        context.getSystemService(NotificationManager::class.java).notify(TAG_STALE, 0, n)
+    }
+
+    fun cancelStale(context: Context) =
+        context.getSystemService(NotificationManager::class.java).cancel(TAG_STALE, 0)
 
     /**
      * Báo các thư mới của một tài khoản trong một lần kiểm (NTF-UC01/BR-1, BR-5, BR-6):
