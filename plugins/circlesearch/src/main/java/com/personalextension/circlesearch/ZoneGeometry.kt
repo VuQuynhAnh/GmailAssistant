@@ -4,7 +4,7 @@ import kotlin.math.roundToInt
 
 /** Hình của vùng kích hoạt (CTS-UC02/BR-2); [label] là chữ trên nút chọn */
 enum class ZoneShape(val label: String) {
-    PILL("Dải"),
+    PILL("Thanh"),
     CIRCLE("Tròn"),
     OVAL("Bầu dục"),
     ROUNDED("Chữ nhật"),

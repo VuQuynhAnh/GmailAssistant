@@ -117,7 +117,7 @@ class TriggerZoneService : Service() {
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.START
-        // Cho đặt vùng đè lên vùng khuyết (mẫu Quanh camera), cả khi xoay ngang
+        // Cho đặt thanh sát mép trên, đè lên vùng khuyết (lỗ camera), cả khi xoay ngang
         if (Build.VERSION.SDK_INT >= 30) {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         } else if (Build.VERSION.SDK_INT >= 28) {

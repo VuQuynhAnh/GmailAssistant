@@ -25,9 +25,9 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
- * Màn đặt vùng kích hoạt (CTS-UC02/BR-2): vùng hiện đè lên màn hình thật (màn trong suốt, tràn cả thanh trạng thái và
- * vùng khuyết, nên toạ độ trên màn này là toạ độ màn hình). Kéo vùng để dời, kéo nút tròn ở góc để đổi cỡ, chọn hình,
- * đặt nhanh quanh camera, rồi Lưu. Vùng thật được ẩn trong lúc chỉnh để không che màn này.
+ * Màn đặt thanh kích hoạt (CTS-UC02/BR-2): thanh hiện đè lên màn hình thật (màn trong suốt, tràn cả thanh trạng thái
+ * và vùng khuyết, nên toạ độ trên màn này là toạ độ màn hình). Kéo thanh để dời, kéo nút tròn ở góc để đổi cỡ, Xoay
+ * để đổi ngang ↔ dọc, rồi Lưu. Thanh thật được ẩn trong lúc chỉnh để không che màn này.
  */
 class EditZoneActivity : Activity() {
 
@@ -35,7 +35,6 @@ class EditZoneActivity : Activity() {
     private lateinit var editor: ZoneEditorView
     private lateinit var warn: TextView
     private lateinit var coords: TextView
-    private val shapeButtons = mutableMapOf<ZoneShape, TextView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,7 +49,7 @@ class EditZoneActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        top.addView(pill("Kéo vùng để dời, kéo nút tròn ở góc để đổi cỡ"))
+        top.addView(pill("Kéo thanh để dời, kéo nút tròn ở góc để đổi cỡ"))
         coords = pill("")
         top.addView(coords, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(8)
@@ -66,32 +65,17 @@ class EditZoneActivity : Activity() {
             gravity = Gravity.CENTER
         })
 
-        val shapes = row()
-        for (shape in ZoneShape.values()) {
-            val b = button(shape.label) { setShape(shape) }
-            shapeButtons[shape] = b
-            shapes.addView(b)
-        }
         val actions = row()
         actions.addView(button("Xoay") { editor.rotate() })
-        actions.addView(button("Quanh camera") { aroundCamera() })
         actions.addView(button("Huỷ") { finish() })
         actions.addView(button("Lưu") { save() })
-        val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(shapes)
-            addView(actions, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(8)
-            })
-        }
-        root.addView(bottom, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
+        root.addView(actions, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.BOTTOM
             bottomMargin = dp(40)
         })
         setContentView(root)
         // Sau setContentView: trước đó cửa sổ chưa có DecorView, window.insetsController ném NullPointerException trên ColorOS
         goFullScreen()
-        markShape()
         // Đợi màn đo xong mới biết vị trí của nó trên màn hình
         editor.post { editor.setScreenRect(screenRect(ZoneGeometry.place(config, screenW(), screenH(), density()))) }
     }
@@ -148,32 +132,6 @@ class EditZoneActivity : Activity() {
         return ZoneRect(r.left.roundToInt() + ox, r.top.roundToInt() + oy, r.width().roundToInt(), r.height().roundToInt())
     }
 
-    private fun setShape(shape: ZoneShape) {
-        config = config.copy(shape = shape)
-        editor.setShape(shape)
-        markShape()
-    }
-
-    private fun markShape() {
-        for ((shape, b) in shapeButtons) b.alpha = if (shape == config.shape) 1f else 0.55f
-    }
-
-    /** Mẫu "Quanh camera": tròn ôm lỗ camera (vùng khuyết gần mép trên nhất); máy không có vùng khuyết thì giữa mép trên */
-    private fun aroundCamera() {
-        val cutout = if (Build.VERSION.SDK_INT >= 28) {
-            window.decorView.rootWindowInsets?.displayCutout?.boundingRects?.minByOrNull { it.top }
-        } else {
-            null
-        }
-        val (ox, oy) = origin()
-        val hole = cutout?.let { ZoneRect(it.left + ox, it.top + oy, it.width(), it.height()) }
-        config = ZoneGeometry.aroundCamera(hole, screenW(), screenH(), density(), config)
-        editor.setShape(config.shape)
-        editor.setScreenRect(screenRect(ZoneGeometry.place(config, screenW(), screenH(), density())))
-        markShape()
-        if (hole == null) Toast.makeText(this, "Không thấy lỗ camera trên màn hình: đặt giữa mép trên", Toast.LENGTH_SHORT).show()
-    }
-
     /**
      * Vùng nổi của app nằm dưới thanh trạng thái: chồng lên đó thì chạm có thể đi vào thanh trạng thái thay vì vùng
      * (trừ lúc app đang mở toàn màn hình). Nhắc để người dùng thử trên máy.
@@ -182,8 +140,8 @@ class EditZoneActivity : Activity() {
         val r = currentRect()
         val d = density()
         // Toạ độ dp tính từ góc trên trái màn hình, cùng số với ô nhập vị trí ở màn Khoanh tìm
-        coords.text = "Cách trái ${(r.x / d).roundToInt()} · phải ${((screenW() - r.x - r.width) / d).roundToInt()} · " +
-            "trên ${(r.y / d).roundToInt()} dp\nRộng ${(r.width / d).roundToInt()} × cao ${(r.height / d).roundToInt()} dp"
+        coords.text = "Cách trái ${(r.x / d).roundToInt()} · cách trên ${(r.y / d).roundToInt()} dp\n" +
+            "Rộng ${(r.width / d).roundToInt()} × cao ${(r.height / d).roundToInt()} dp"
         val statusBar = statusBarHeight()
         val overlaps = statusBar > 0 && r.y < statusBar
         warn.text = "Vùng chồng lên thanh trạng thái: có thể không nhận chạm. Thử giữ; không được thì dời xuống dưới."
@@ -248,7 +206,7 @@ class EditZoneActivity : Activity() {
  * nằm trong màn và trong khoảng cỡ cho phép; mỗi lần đổi gọi [onChange].
  */
 @SuppressLint("ViewConstructor")
-private class ZoneEditorView(context: Context, private var shape: ZoneShape, private val onChange: () -> Unit) : View(context) {
+private class ZoneEditorView(context: Context, private val shape: ZoneShape, private val onChange: () -> Unit) : View(context) {
 
     val rect = RectF()
     private val density = resources.displayMetrics.density
@@ -284,17 +242,6 @@ private class ZoneEditorView(context: Context, private var shape: ZoneShape, pri
         val cy = rect.centerY()
         rect.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
         keepInside()
-        invalidate()
-        onChange()
-    }
-
-    fun setShape(s: ZoneShape) {
-        shape = s
-        if (s == ZoneShape.CIRCLE) {
-            val side = minOf(rect.width(), rect.height())
-            rect.set(rect.centerX() - side / 2, rect.centerY() - side / 2, rect.centerX() + side / 2, rect.centerY() + side / 2)
-            keepInside()
-        }
         invalidate()
         onChange()
     }

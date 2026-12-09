@@ -25,7 +25,8 @@ class CircleSettings(context: Context) {
                     holdSeconds = sp.getInt(KEY_HOLD, d.holdSeconds),
                 )
             }
-            val shape = ZoneShape.values().firstOrNull { it.name == sp.getString(KEY_SHAPE, null) } ?: d.shape
+            // Chỉ còn dạng thanh (user chốt 2026-12-09); hình đã lưu từ bản trước (tròn, bầu dục…) đọc thành thanh cùng cỡ
+            val shape = ZoneShape.PILL
             return ZoneConfig(
                 shape = shape,
                 centerX = sp.getInt(KEY_CENTER_X, d.centerX),
