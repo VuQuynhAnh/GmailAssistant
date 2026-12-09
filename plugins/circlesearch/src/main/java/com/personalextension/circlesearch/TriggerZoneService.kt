@@ -90,7 +90,7 @@ class TriggerZoneService : Service() {
         params.height = rect.height
         val view = zoneView
         if (view == null) {
-            val v = ZoneView(this, config) { onHeld() }
+            val v = ZoneView(this, config, onHeld = { onHeld() }, onReleasedEarly = { passThrough() })
             try {
                 wm.addView(v, params)
                 zoneView = v
@@ -166,9 +166,43 @@ class TriggerZoneService : Service() {
 
     private val autoShow = Runnable { applyHidden(false, false) }
 
+    /**
+     * Chạm thường lên thanh (nhả hay kéo đi trước khi đủ thời gian giữ): thanh tạm trong suốt và cho chạm xuyên xuống
+     * app bên dưới trong [PASS_THROUGH_MS] (CTS-UC02/BR-4). Cửa sổ nổi không chuyển được cú chạm vừa nhận sang app
+     * khác, nên cú chạm đầu bị thanh nhận; các cú sau mới tới app.
+     */
+    private fun passThrough() {
+        val view = zoneView ?: return
+        val params = view.layoutParams as? WindowManager.LayoutParams ?: return
+        main.removeCallbacks(endPassThrough)
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        // Android 12+ chỉ cho chạm xuyên qua cửa sổ nổi của app khác khi cửa sổ đủ trong suốt (alpha tối đa 0,8)
+        params.alpha = 0f
+        try {
+            getSystemService(WindowManager::class.java)?.updateViewLayout(view, params)
+        } catch (_: Exception) {
+            return
+        }
+        main.postDelayed(endPassThrough, PASS_THROUGH_MS)
+    }
+
+    private val endPassThrough = Runnable {
+        val view = zoneView ?: return@Runnable
+        val params = view.layoutParams as? WindowManager.LayoutParams ?: return@Runnable
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        params.alpha = 1f
+        try {
+            getSystemService(WindowManager::class.java)?.updateViewLayout(view, params)
+        } catch (_: Exception) {
+        }
+    }
+
     companion object {
         @Volatile
         private var instance: TriggerZoneService? = null
+
+        /** Thời gian thanh cho chạm xuyên qua sau một cú chạm thường */
+        private const val PASS_THROUGH_MS = 3_000L
 
         val running: Boolean get() = instance != null
 
@@ -203,10 +237,16 @@ class TriggerZoneService : Service() {
 
 /**
  * Vùng kích hoạt vẽ theo hình đã chọn: mờ theo cài đặt, phần sáng dâng dần từ dưới lên trong lúc giữ. Giữ đủ
- * [ZoneConfig.holdSeconds] thì gọi [onHeld]; nhấc tay hay kéo ngón ra xa trước đó thì huỷ (CTS-UC02/BR-3).
+ * [ZoneConfig.holdSeconds] thì gọi [onHeld]; nhấc tay hay kéo ngón ra xa trước đó thì huỷ và gọi [onReleasedEarly]
+ * (CTS-UC02/BR-3, BR-4).
  */
 @SuppressLint("ViewConstructor")
-private class ZoneView(context: Context, config: ZoneConfig, private val onHeld: () -> Unit) : View(context) {
+private class ZoneView(
+    context: Context,
+    config: ZoneConfig,
+    private val onHeld: () -> Unit,
+    private val onReleasedEarly: () -> Unit,
+) : View(context) {
 
     var config: ZoneConfig = config
         set(value) {
@@ -277,8 +317,15 @@ private class ZoneView(context: Context, config: ZoneConfig, private val onHeld:
                 postOnAnimation(tick)
             }
             MotionEvent.ACTION_MOVE ->
-                if (holding && hypot(e.rawX - downX, e.rawY - downY) > slop) cancelHold()
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> cancelHold()
+                if (holding && hypot(e.rawX - downX, e.rawY - downY) > slop) {
+                    cancelHold()
+                    onReleasedEarly()
+                }
+            MotionEvent.ACTION_UP -> if (holding) {
+                cancelHold()
+                onReleasedEarly()
+            }
+            MotionEvent.ACTION_CANCEL -> cancelHold()
         }
         return true
     }

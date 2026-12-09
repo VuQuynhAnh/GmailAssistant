@@ -197,7 +197,8 @@ thứ cần tìm → chọn **Google Lens**, **Gemini** hoặc **Chia sẻ…** 
   hình; gõ số rồi bấm Xong). Rộng, cao 12–600dp; đổi cỡ giữ nguyên góc trên trái. **Xoay thành dọc/ngang** đổi rộng và cao.
   **Kéo thả trên màn hình**: kéo thanh để dời, kéo nút tròn ở góc để đổi cỡ, **Xoay**, **Lưu**. Độ hiện 0–100%, giữ 1–6
   giây. Mặc định thanh mờ 15% 20×120dp sát mép phải ở 35% chiều cao, giữ 4 giây.
-- **Lưu ý chạm:** chạm vào thanh không tới app bên dưới, nên đặt ở chỗ ít dùng. Thanh sát mép trên (chồng lên thanh
+- **Chạm xuyên qua thanh:** chạm nhanh vào thanh thì thanh biến mất 3 giây, chạm lại là tới app bên dưới (cú chạm
+  đầu bị thanh nhận: Android không cho thanh nổi chuyển cú chạm sang app khác). Thanh sát mép trên (chồng lên thanh
   trạng thái) có thể không nhận chạm, trừ khi app đang toàn màn hình. Không được thì dời thanh xuống dưới.
 - **Ô Cài đặt nhanh:** nút "Thêm ô Khoanh tìm vào Cài đặt nhanh", hoặc kéo bảng Cài đặt nhanh xuống → sửa → kéo ô vào.
 - **Riêng tư:** chụp một khung hình rồi dừng chụp ngay; ảnh chỉ nằm trong bộ nhớ tạm của app, chỉ gửi tới app bạn chọn.
