@@ -9,7 +9,7 @@ số lần hệ thống dừng app, pin và dữ liệu. Không máy chủ, ch�
 
 *(CI tự cập nhật mục này sau mỗi lần build, đừng sửa tay.)*
 
-- Phiên bản: **0.1.9** (build #9, commit `8a7246e`, 2026-12-09 10:43 (giờ VN))
+- Phiên bản: **0.1.10** (build #10, commit `f3c4700`, 2026-12-09 11:02 (giờ VN))
 - Tải APK: [gmailassistant.apk](https://github.com/VuQuynhAnh/GmailAssistant-releases/releases/latest/download/gmailassistant.apk) (repo công khai chỉ chứa APK; link luôn trỏ tới bản mới nhất)
 - Thay đổi: xem [Releases](https://github.com/VuQuynhAnh/GmailAssistant/releases)
 - SHA-1 khoá ký (OAuth client Android): `FF:A4:2C:DC:0E:3E:6B:B1:CF:C9:A8:67:91:52:67:6C:93:C9:C2:35`
