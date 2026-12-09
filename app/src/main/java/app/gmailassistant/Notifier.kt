@@ -99,6 +99,7 @@ object Notifier {
         val nm = context.getSystemService(NotificationManager::class.java)
         val batch = items.size > 1
         val group = "chat:$email"
+        val apps = chatApps(context)
         items.forEach { (space, m) ->
             val title = when {
                 space.type == ChatFilter.DM -> "Tin nhắn riêng"
@@ -121,7 +122,7 @@ object Notifier {
                 .setPublicVersion(publicVersion(context, "Có tin Chat mới", email))
                 .setGroup(group)
                 .setGroupAlertBehavior(if (batch) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_ALL)
-                .setContentIntent(openPackage(context, CHAT_PACKAGE, m.msg.name.hashCode()))
+                .setContentIntent(openPackage(context, m.msg.name.hashCode(), *apps))
                 .setAutoCancel(true)
                 .build()
             nm.notify(TAG_CHAT, "$email|${m.msg.name}".hashCode(), n)
@@ -179,7 +180,7 @@ object Notifier {
             .setGroup(group)
             // Trong nhóm: thư lẻ im lặng khi báo gộp, để tóm tắt kêu thay
             .setGroupAlertBehavior(if (silent) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_ALL)
-            .setContentIntent(openPackage(context, GMAIL_PACKAGE, messageId.hashCode()))
+            .setContentIntent(openPackage(context, messageId.hashCode(), GMAIL_PACKAGE))
             .setAutoCancel(true)
             .build()
         nm.notify(TAG_MAIL, "$email|$messageId".hashCode(), n)
@@ -206,6 +207,7 @@ object Notifier {
             style.addLine("${ex.getCharSequence(Notification.EXTRA_TITLE) ?: ""}  ${ex.getCharSequence(Notification.EXTRA_TEXT) ?: ""}")
         }
         val text = "${items.size} " + (if (chat) "tin Chat mới" else "thư mới")
+        val apps = if (chat) chatApps(context) else arrayOf(GMAIL_PACKAGE)
         val summary = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(ACCENT)
@@ -219,7 +221,7 @@ object Notifier {
             .setGroup(group)
             .setGroupSummary(true)
             .setGroupAlertBehavior(if (alert) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_CHILDREN)
-            .setContentIntent(openPackage(context, if (chat) CHAT_PACKAGE else GMAIL_PACKAGE, group.hashCode()))
+            .setContentIntent(openPackage(context, group.hashCode(), *apps))
             .setAutoCancel(true)
             .build()
         nm.notify(if (chat) TAG_CHAT_SUMMARY else TAG_SUMMARY, email.hashCode(), summary)
@@ -251,9 +253,13 @@ object Notifier {
         return Icon.createWithBitmap(bmp)
     }
 
-    /** Mở app Gmail hoặc Google Chat (NTF-UC01/BR-6); máy không có app đó thì mở Gmail Assistant. */
-    private fun openPackage(context: Context, pkg: String, requestCode: Int): PendingIntent {
-        val open = context.packageManager.getLaunchIntentForPackage(pkg)
+    /** App mở khi bấm thông báo tin Chat, theo cài đặt; máy không có app đã chọn thì mở app còn lại (NTF-UC01/BR-6). */
+    private fun chatApps(context: Context): Array<String> =
+        if (Prefs(context).chatOpensGmail) arrayOf(GMAIL_PACKAGE, CHAT_PACKAGE) else arrayOf(CHAT_PACKAGE, GMAIL_PACKAGE)
+
+    /** Mở app đầu tiên trong [pkgs] có trên máy (NTF-UC01/BR-6); không có app nào thì mở Gmail Assistant. */
+    private fun openPackage(context: Context, requestCode: Int, vararg pkgs: String): PendingIntent {
+        val open = pkgs.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
             ?: Intent(context, MainActivity::class.java)
         return PendingIntent.getActivity(
             context, requestCode, open,

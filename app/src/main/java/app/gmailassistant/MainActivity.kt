@@ -162,6 +162,11 @@ class MainActivity : ComponentActivity() {
         refresh()
     }
 
+    internal fun setChatOpensGmail(v: Boolean) {
+        Prefs(this).chatOpensGmail = v
+        refresh()
+    }
+
     internal fun setDayMinutes(minutes: Int) {
         Prefs(this).dayMinutes = minutes
         refresh()

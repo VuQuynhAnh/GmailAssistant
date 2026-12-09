@@ -18,6 +18,14 @@ class Prefs(context: Context) {
         get() = sp.getString("mode", MODE_ALARM) ?: MODE_ALARM
         set(v) = sp.edit().putString("mode", v).apply()
 
+    /**
+     * Bấm thông báo tin Chat thì mở app Gmail (mặc định: Gmail có sẵn mục Chat của tài khoản công ty, mọi thông báo
+     * về một chỗ) hay app Google Chat (NTF-UC01/BR-6).
+     */
+    var chatOpensGmail: Boolean
+        get() = sp.getBoolean("chat_opens_gmail", true)
+        set(v) = sp.edit().putBoolean("chat_opens_gmail", v).apply()
+
     /** Chu kỳ mục tiêu trong giờ thông báo, 1 hoặc 2 phút. */
     var dayMinutes: Int
         get() = sp.getInt("day_minutes", 2)

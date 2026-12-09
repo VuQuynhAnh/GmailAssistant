@@ -52,6 +52,7 @@ fun AccountsTab(a: MainActivity) {
     val schedule = prefs.schedule
     val mode = prefs.mode
     val minutes = prefs.dayMinutes
+    val chatOpensGmail = prefs.chatOpensGmail
     val canNotify = Notifier.canPost(a)
     val canExact = AlarmScheduler.canExact(a)
     val battery = a.ignoringBattery()
@@ -104,6 +105,14 @@ fun AccountsTab(a: MainActivity) {
             PermissionRow("Báo thức chính xác", canExact) { a.requestExactAlarm() }
             PermissionRow("Bỏ tối ưu pin", battery) { a.requestIgnoreBattery() }
             InfoRow("Nhóm chờ của Android", bucket)
+            // Chỉ tài khoản công ty có tin Chat
+            if (chatLines.any { it != null }) {
+                Text("Bấm thông báo Chat thì mở", style = MaterialTheme.typography.labelLarge)
+                Row {
+                    Choice("Gmail", chatOpensGmail) { a.setChatOpensGmail(true) }
+                    Choice("Google Chat", !chatOpensGmail) { a.setChatOpensGmail(false) }
+                }
+            }
             OutlinedButton(onClick = { a.openAppSettings() }, modifier = Modifier.fillMaxWidth()) {
                 Text("Cài đặt app (chạy nền, tự khởi động)")
             }
