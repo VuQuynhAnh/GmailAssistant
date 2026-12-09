@@ -19,9 +19,18 @@ object AlarmScheduler {
     fun canExact(context: Context): Boolean =
         Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
-    /** Đặt lần kiểm kế tiếp theo khung giờ (NTF-UC01/BR-1). */
+    /**
+     * Đặt lần kiểm kế tiếp theo giờ thông báo (NTF-UC01/BR-1): trong giờ thì sau chu kỳ đã chọn,
+     * hết giờ thì đầu khung kế tiếp. Lịch không có khung nào thì không đặt gì.
+     */
     fun scheduleNext(context: Context) {
-        val next = CheckWindow.nextCheck(LocalDateTime.now(), Prefs(context).dayMinutes)
+        val prefs = Prefs(context)
+        val next = prefs.schedule.nextCheck(LocalDateTime.now(), prefs.dayMinutes)
+        if (next == null) {
+            cancel(context)
+            RunLog.event(context, "no_schedule")
+            return
+        }
         schedule(context, next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), "alarm")
     }
 

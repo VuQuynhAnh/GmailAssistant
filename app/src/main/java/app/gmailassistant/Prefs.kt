@@ -18,10 +18,25 @@ class Prefs(context: Context) {
         get() = sp.getString("mode", MODE_ALARM) ?: MODE_ALARM
         set(v) = sp.edit().putString("mode", v).apply()
 
-    /** Chu kỳ mục tiêu ban ngày, 1 hoặc 2 phút. */
+    /** Chu kỳ mục tiêu trong giờ thông báo, 1 hoặc 2 phút. */
     var dayMinutes: Int
         get() = sp.getInt("day_minutes", 2)
         set(v) = sp.edit().putInt("day_minutes", v).apply()
+
+    /** Giờ thông báo theo thứ (NTF-UC01/BR-1); chưa đặt thì mọi ngày 06:30–22:00. */
+    var schedule: NotifySchedule
+        get() = NotifySchedule.parse(sp.getString("schedule", null))
+        set(v) = sp.edit().putString("schedule", v.serialize()).apply()
+
+    /** Lần tự hỏi GitHub có bản mới gần nhất, để không hỏi mỗi lần mở app (APP-UC01/BR-2). */
+    var lastUpdateCheckAt: Long
+        get() = sp.getLong("last_update_check_at", 0)
+        set(v) = sp.edit().putLong("last_update_check_at", v).apply()
+
+    /** Lần dọn nhật ký gần nhất (giữ 7 ngày). */
+    var lastLogPruneAt: Long
+        get() = sp.getLong("last_log_prune_at", 0)
+        set(v) = sp.edit().putLong("last_log_prune_at", v).apply()
 
     var lastRunAt: Long
         get() = sp.getLong("last_run_at", 0)
@@ -47,7 +62,7 @@ class Prefs(context: Context) {
     /** Xoá tài khoản cùng mốc đồng bộ và trạng thái đăng nhập của nó. */
     fun removeAccount(email: String) {
         accounts = accounts.filterNot { it == email }
-        sp.edit().remove("hid_$email").remove("reauth_$email").apply()
+        sp.edit().remove("hid_$email").remove("reauth_$email").remove("blocked_$email").apply()
     }
 
     fun historyId(email: String): String? = sp.getString("hid_$email", null)
@@ -57,6 +72,11 @@ class Prefs(context: Context) {
     fun needsReauth(email: String): Boolean = sp.getBoolean("reauth_$email", false)
 
     fun setNeedsReauth(email: String, v: Boolean) = sp.edit().putBoolean("reauth_$email", v).apply()
+
+    /** Tài khoản đang bị IT công ty chặn và đã được báo (NTF-UC01/BR-10). */
+    fun adminBlocked(email: String): Boolean = sp.getBoolean("blocked_$email", false)
+
+    fun setAdminBlocked(email: String, v: Boolean) = sp.edit().putBoolean("blocked_$email", v).apply()
 
     /** Tóm tắt lần kiểm gần nhất cho tab Tổng quan và tiện ích (NTF-UC02); `null` khi chưa kiểm lần nào. */
     var lastSummary: RunSummary?

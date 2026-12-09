@@ -28,9 +28,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.IOException
-import java.time.LocalTime
+import java.time.LocalDateTime
 
-/** Trạng thái nút cập nhật trong tab Thiết lập (APP-UC01). */
+/** Trạng thái nút cập nhật ở tab Tổng quan (APP-UC01). */
 sealed class UpdateUi {
     data object Idle : UpdateUi()
     data object Checking : UpdateUi()
@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+        autoCheckUpdate()
     }
 
     internal fun refresh() {
@@ -155,11 +156,20 @@ class MainActivity : ComponentActivity() {
         refresh()
     }
 
+    /** Lưu giờ thông báo và áp ngay: báo thức đang chờ được đặt lại theo lịch mới (NTF-UC01/BR-1). */
+    internal fun setSchedule(schedule: NotifySchedule) {
+        Prefs(this).schedule = schedule
+        RunLog.event(this, "schedule")
+        restartSchedule()
+        StatusWidget.update(this)
+        refresh()
+    }
+
     /** Áp chế độ đang chọn ngay; app đang mở trên màn hình nên được phép bật dịch vụ nền. */
     private fun restartSchedule() {
         val prefs = Prefs(this)
         if (!prefs.enabled) return
-        if (prefs.mode == Prefs.MODE_DAY_SERVICE && CheckWindow.isDay(LocalTime.now())) {
+        if (prefs.mode == Prefs.MODE_DAY_SERVICE && prefs.schedule.isActive(LocalDateTime.now())) {
             DayService.start(this)
         } else {
             DayService.stop(this)
@@ -208,7 +218,7 @@ class MainActivity : ComponentActivity() {
     /** Lý do kèm cách xử lý; nhật ký chỉ ghi mã, không ghi địa chỉ email. */
     private fun authFailed(email: String, statusCode: Int?) {
         pendingEmail = null
-        authError.value = "$email: ${AuthError.message(statusCode)}"
+        authError.value = "$email: ${AuthError.message(statusCode, email)}"
         RunLog.event(this, "auth_error", "code=${statusCode ?: "none"}")
         refresh()
     }
@@ -323,12 +333,23 @@ class MainActivity : ComponentActivity() {
         refresh()
     }
 
+    /** Mở app thì tự hỏi bản mới, tối đa 6 giờ một lần, chỉ khi đã có token (APP-UC01/BR-2). */
+    private fun autoCheckUpdate() {
+        val prefs = Prefs(this)
+        val u = update.value
+        // Đang hỏi, đang tải/cài, hoặc đã thấy bản mới thì không hỏi lại
+        if (!prefs.hasGithubToken || u == UpdateUi.Checking || u is UpdateUi.Downloading || u == UpdateUi.Installing || u is UpdateUi.Available) return
+        if (System.currentTimeMillis() - prefs.lastUpdateCheckAt < 6 * 60 * 60 * 1000L) return
+        checkUpdate()
+    }
+
     internal fun checkUpdate() {
         val token = Prefs(this).githubToken ?: run {
-            update.value = UpdateUi.Error("Chưa có token GitHub: dán token ở trên trước")
+            update.value = UpdateUi.Error("Chưa có token GitHub: dán token ở tab Tài khoản trước")
             return
         }
         update.value = UpdateUi.Checking
+        Prefs(this).lastUpdateCheckAt = System.currentTimeMillis()
         lifecycleScope.launch {
             update.value = try {
                 val release = withContext(Dispatchers.IO) { Updater.latest(token) }

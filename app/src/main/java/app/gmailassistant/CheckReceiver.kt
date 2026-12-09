@@ -6,10 +6,10 @@ import android.content.Intent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.time.LocalTime
+import java.time.LocalDateTime
 
 /**
- * Báo thức kêu: chạy một lần kiểm (chế độ A), hoặc bật dịch vụ ban ngày (chế độ B).
+ * Báo thức kêu: chạy một lần kiểm (chế độ A), hoặc bật dịch vụ nền trong giờ thông báo (chế độ B).
  * Bấm nút kiểm ngay trên tiện ích cũng tới đây, nhưng chỉ kiểm, không đụng tới lịch.
  */
 class CheckReceiver : BroadcastReceiver() {
@@ -38,7 +38,14 @@ class CheckReceiver : BroadcastReceiver() {
                 }
                 val prefs = Prefs(app)
                 if (!prefs.enabled) return@launch
-                if (prefs.mode == Prefs.MODE_DAY_SERVICE && CheckWindow.isDay(LocalTime.now())) {
+                val schedule = prefs.schedule
+                if (!schedule.isActive(LocalDateTime.now())) {
+                    // Ngoài giờ thông báo không kiểm (NTF-UC01/BR-1): chỉ hẹn lần kiểm ở đầu khung kế tiếp
+                    AlarmScheduler.scheduleNext(app)
+                    RunLog.event(app, "off_hours", trigger)
+                    return@launch
+                }
+                if (prefs.mode == Prefs.MODE_DAY_SERVICE) {
                     // Service đang tự lặp: báo thức này chỉ là dự phòng khi service bị giết
                     if (DayService.running) return@launch
                     try {

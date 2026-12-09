@@ -45,6 +45,30 @@ object ResultText {
     /** Kết quả bình thường: lấy mốc lần đầu, đồng bộ lại mốc, hay để dành tài khoản tới lần sau vì hết giờ. */
     private val NORMAL = setOf("ok", "init", "resync", "skip_time")
 
+    /** Quản trị viên Google Workspace của công ty chặn app đọc Gmail (NTF-UC01/BR-10). */
+    const val ADMIN_BLOCKED = "admin_blocked"
+
+    /** Lỗi HTTP → mã kết quả; 403 lý do `domainPolicy` là IT tắt truy cập Gmail cho app. */
+    fun httpResult(code: Int, reason: String?): String =
+        if (code == 403 && reason == "domainPolicy") ADMIN_BLOCKED else "http_$code"
+
+    /**
+     * Chú thích hiện sau dấu * cạnh tài khoản: lý do và cách xử lý. `null` khi tài khoản ổn
+     * hoặc lỗi chỉ thoáng qua (mạng, Google lỗi tạm) vì lần kiểm sau tự hết.
+     */
+    fun accountNotice(code: String?, reauth: Boolean): String? = when {
+        code == ADMIN_BLOCKED ->
+            "Quản trị viên (IT) công ty đã chặn app đọc Gmail của tài khoản này. Chỉ IT mở lại được. " +
+                "App vẫn thử lại mỗi lần kiểm và tự bỏ dấu * khi hết bị chặn; các tài khoản khác không bị ảnh hưởng."
+        reauth || code == "auth_ui" ->
+            "Quyền đọc thư đã hết hạn (app còn ở chế độ Testing của Google nên 7 ngày hết một lần). Bấm Cấp lại quyền. " +
+                "Tài khoản công ty mà Google báo bị quản trị viên chặn thì chỉ IT mở được."
+        code == "http_403" -> "Google từ chối (403): kiểm Gmail API đã bật trong project Google Cloud."
+        code == "http_401" -> "Quyền tạm hết hiệu lực; lần kiểm sau app tự xin lại. Vẫn lỗi thì bấm Cấp lại quyền."
+        code != null && code.startsWith("auth_") -> "Google Play services không trả quyền. Thử Cấp lại quyền."
+        else -> null
+    }
+
     fun isProblem(code: String): Boolean = code !in NORMAL
 
     fun describe(code: String): String = when {
@@ -53,6 +77,7 @@ object ResultText {
         code == "resync" -> "Đồng bộ lại mốc"
         code == "skip_time" -> "Để lần sau (hết thời gian)"
         code == "auth_ui" -> "Cần cấp lại quyền"
+        code == ADMIN_BLOCKED -> "Bị IT công ty chặn"
         code.startsWith("auth_") -> "Không lấy được quyền (${code.removePrefix("auth_")})"
         code == "http_401" -> "Quyền hết hạn (401)"
         code == "http_403" -> "Bị từ chối (403): Gmail API chưa bật hoặc bị chặn"

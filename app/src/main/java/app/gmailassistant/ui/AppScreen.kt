@@ -23,12 +23,10 @@ import app.gmailassistant.Prefs
 import app.gmailassistant.R
 import kotlinx.coroutines.delay
 
-/** Các tab ở thanh dưới cùng. */
+/** Các tab ở thanh dưới cùng. Cài đặt nằm chung tab Tài khoản. */
 enum class Tab(val label: String, @DrawableRes val icon: Int) {
     OVERVIEW("Tổng quan", R.drawable.ic_tab_home),
     ACCOUNTS("Tài khoản", R.drawable.ic_tab_person),
-    SETTINGS("Thiết lập", R.drawable.ic_tab_settings),
-    LOG("Nhật ký", R.drawable.ic_tab_list),
     GUIDE("Hướng dẫn", R.drawable.ic_tab_help),
 }
 
@@ -63,8 +61,6 @@ fun AppScreen(a: MainActivity) {
             when (tab) {
                 Tab.OVERVIEW -> OverviewTab(a, go)
                 Tab.ACCOUNTS -> AccountsTab(a)
-                Tab.SETTINGS -> SettingsTab(a)
-                Tab.LOG -> LogTab(a)
                 Tab.GUIDE -> GuideTab(a, go)
             }
         }

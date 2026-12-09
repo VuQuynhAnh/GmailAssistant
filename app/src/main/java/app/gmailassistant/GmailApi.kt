@@ -11,7 +11,15 @@ import org.json.JSONObject
  * messages.get dạng metadata 20 (dạng full 60), nên không bao giờ tải nội dung thư.
  */
 class GmailApi(private val http: OkHttpClient) {
-    class HttpError(val code: Int) : Exception("HTTP $code")
+    /** [reason]: mã lý do Google trả kèm (vd `domainPolicy`), chỉ mã chứ không giữ câu lỗi. */
+    class HttpError(val code: Int, val reason: String? = null) : Exception("HTTP $code")
+
+    companion object {
+        private val REASON = Regex("\"reason\"\\s*:\\s*\"([A-Za-z0-9_]+)\"")
+
+        /** Mã lý do đầu tiên trong thân lỗi JSON của Google; không đọc được thì `null`. */
+        fun errorReason(body: String?): String? = body?.let { REASON.find(it)?.groupValues?.get(1) }
+    }
 
     data class Profile(val email: String, val historyId: String)
     data class History(val messageIds: List<String>, val historyId: String)
@@ -101,8 +109,8 @@ class GmailApi(private val http: OkHttpClient) {
     private fun get(url: HttpUrl, token: String): JSONObject {
         val request = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
         http.newCall(request).execute().use { response ->
-            // Không đưa nội dung lỗi vào nhật ký: chỉ mã HTTP
-            if (!response.isSuccessful) throw HttpError(response.code)
+            // Không đưa nội dung lỗi vào nhật ký: chỉ mã HTTP và mã lý do
+            if (!response.isSuccessful) throw HttpError(response.code, errorReason(response.body?.string()))
             return JSONObject(response.body?.string() ?: "{}")
         }
     }

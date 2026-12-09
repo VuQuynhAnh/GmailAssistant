@@ -13,11 +13,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalTime
+import java.time.LocalDateTime
 
 /**
- * Chế độ B: trong khung giờ ngày, dịch vụ nền có thông báo thường trực giữ CPU thức và tự lặp lần kiểm,
- * để không phụ thuộc giới hạn báo thức khi Doze. Tới 22:00 tự dừng và trả về chuỗi báo thức ban đêm.
+ * Chế độ B: trong giờ thông báo, dịch vụ nền có thông báo thường trực giữ CPU thức và tự lặp lần kiểm,
+ * để không phụ thuộc giới hạn báo thức khi Doze. Hết khung giờ thì tự dừng và hẹn báo thức cho khung giờ kế tiếp.
  */
 class DayService : Service() {
     companion object {
@@ -58,8 +58,8 @@ class DayService : Service() {
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gmailassistant:day")
                 .apply {
                     setReferenceCounted(false)
-                    // Khung ngày dài 15 giờ 30; giới hạn để wake lock không bao giờ bị giữ mãi nếu có lỗi
-                    acquire(16 * 60 * 60 * 1000L)
+                    // Khung giờ dài nhất là 24 giờ; giới hạn để wake lock không bao giờ bị giữ mãi nếu có lỗi
+                    acquire(24 * 60 * 60 * 1000L)
                 }
             RunLog.event(this, "service_start")
             scope.launch { loop() }
@@ -69,7 +69,7 @@ class DayService : Service() {
 
     private suspend fun loop() {
         val prefs = Prefs(this)
-        while (prefs.enabled && prefs.mode == Prefs.MODE_DAY_SERVICE && CheckWindow.isDay(LocalTime.now())) {
+        while (prefs.enabled && prefs.mode == Prefs.MODE_DAY_SERVICE && prefs.schedule.isActive(LocalDateTime.now())) {
             val intervalMs = prefs.dayMinutes * 60_000L
             val start = System.currentTimeMillis()
             // Báo thức dự phòng: service bị giết thì báo thức này bật lại service hoặc kiểm thay

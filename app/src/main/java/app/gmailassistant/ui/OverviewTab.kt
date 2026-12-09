@@ -1,10 +1,12 @@
 package app.gmailassistant.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -13,19 +15,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import app.gmailassistant.AlarmScheduler
 import app.gmailassistant.MainActivity
 import app.gmailassistant.Notifier
 import app.gmailassistant.Prefs
 import app.gmailassistant.ResultText
 import app.gmailassistant.StatusWidget
+import app.gmailassistant.Updater
+import java.time.LocalDateTime
 
 /** Một việc cần xử lý trên tab Tổng quan và hành động đưa tới chỗ xử lý. */
 private class Warning(val text: String, val action: () -> Unit)
 
 /**
- * Tổng quan: bật/tắt, việc cần xử lý, và chỉ lần kiểm gần nhất (NTF-UC02/BR-1, BR-2).
- * Số đo chi tiết ở tab Nhật ký.
+ * Tổng quan: bật/tắt, giờ thông báo, việc cần xử lý, lần kiểm gần nhất (NTF-UC02/BR-1, BR-2)
+ * và nút cập nhật app (APP-UC01).
  */
 @Composable
 fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
@@ -33,32 +38,45 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
     val prefs = Prefs(a)
     val enabled = prefs.enabled
     val accounts = prefs.accounts
+    val schedule = prefs.schedule
     val summary = prefs.lastSummary
     val next = StatusWidget.nextCheckAt(prefs)
     val now = System.currentTimeMillis()
+    val notices = summary?.accounts?.map { ResultText.accountNotice(it.code, prefs.needsReauth(it.email)) }.orEmpty()
     val checking = a.checking.value
-    val modeText = (if (prefs.mode == Prefs.MODE_ALARM) "Báo thức chính xác" else "Dịch vụ nền ban ngày") +
-        " · ban ngày mỗi ${prefs.dayMinutes} phút, ban đêm 30 phút"
+    val update = a.update.value
+    val hasToken = prefs.hasGithubToken
+    val version = Updater.installedVersionName(a)
+    val statusLine = if (enabled) schedule.statusText(LocalDateTime.now()) else "Bật để app tự kiểm thư"
+    val modeText = (if (prefs.mode == Prefs.MODE_ALARM) "Báo thức chính xác" else "Dịch vụ nền") +
+        " · trong giờ kiểm mỗi ${prefs.dayMinutes} phút"
 
     // Chỉ các thiếu sót làm app không báo được thư (BR-2)
     val warnings = mutableListOf<Warning>()
     if (accounts.isEmpty()) warnings.add(Warning("Chưa có tài khoản nào") { go(Tab.GUIDE) })
     accounts.filter { prefs.needsReauth(it) }.forEach { warnings.add(Warning("$it cần cấp lại quyền") { go(Tab.ACCOUNTS) }) }
+    accounts.filter { prefs.adminBlocked(it) }.forEach { warnings.add(Warning("$it bị IT công ty chặn") { go(Tab.ACCOUNTS) }) }
+    if (schedule.isEmpty) warnings.add(Warning("Chưa đặt giờ thông báo nào") { go(Tab.ACCOUNTS) })
     if (!Notifier.canPost(a)) warnings.add(Warning("Chưa cho phép thông báo") { a.requestNotifications() })
     if (!AlarmScheduler.canExact(a)) warnings.add(Warning("Chưa cho phép báo thức chính xác") { a.requestExactAlarm() })
+    val dot = when {
+        !enabled -> MaterialTheme.colorScheme.outline
+        warnings.isNotEmpty() -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.primary
+    }
 
     TabPage("Gmail Assistant") {
-        SectionCard(
-            container = if (enabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        SectionCard {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatusDot(dot)
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (enabled) "Đang theo dõi" else "Đã tắt theo dõi",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Text(modeText, style = MaterialTheme.typography.bodySmall)
+                    Text(statusLine, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (enabled) Text(modeText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = enabled, onCheckedChange = { a.setEnabled(it) })
             }
@@ -84,9 +102,9 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (summary.accounts.isEmpty()) Text("Không có tài khoản để kiểm")
-                summary.accounts.forEach { o ->
+                summary.accounts.forEachIndexed { i, o ->
                     Column {
-                        Text(o.email, fontWeight = FontWeight.Medium)
+                        AccountName(o.email, notices.getOrNull(i))
                         Text(
                             ResultText.accountLine(o),
                             color = if (ResultText.isProblem(o.code)) MaterialTheme.colorScheme.error else Color.Unspecified,
@@ -95,10 +113,23 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
                 }
             }
             if (enabled) InfoRow("Lần kiểm kế tiếp", formatTime(next))
+            Button(onClick = { a.checkNow() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
+                Text(if (checking) "Đang kiểm…" else "Kiểm ngay")
+            }
         }
 
-        Button(onClick = { a.checkNow() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
-            Text(if (checking) "Đang kiểm…" else "Kiểm ngay")
+        SectionCard("Phiên bản") {
+            InfoRow("Đang dùng", version)
+            if (hasToken) {
+                UpdateBlock(a, update)
+            } else {
+                Text(
+                    "Muốn cập nhật ngay trong app, dán token GitHub ở tab Tài khoản (một lần).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = { go(Tab.ACCOUNTS) }) { Text("Thêm token") }
+            }
         }
     }
 }

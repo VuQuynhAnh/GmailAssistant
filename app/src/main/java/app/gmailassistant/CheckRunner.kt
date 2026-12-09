@@ -7,7 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import java.time.LocalTime
+import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 
 /** Một lần kiểm: hỏi mọi tài khoản theo dõi trong cùng một lần thức dậy, báo thư mới, ghi một dòng nhật ký. */
@@ -48,7 +48,8 @@ object CheckRunner {
         val start = System.currentTimeMillis()
         val prefs = Prefs(context)
         val state = DeviceState.capture(context)
-        val day = CheckWindow.isDay(LocalTime.now())
+        // Cột "window" của nhật ký: day = trong giờ thông báo, night = ngoài giờ (chỉ có lần bấm tay)
+        val day = prefs.schedule.isActive(LocalDateTime.now())
         val api = GmailApi(http)
         val seen = prefs.loadSeen()
 
@@ -67,7 +68,7 @@ object CheckRunner {
             val r = try {
                 checkAccount(context, api, prefs, seen, email)
             } catch (e: GmailApi.HttpError) {
-                AccountResult("http_${e.code}")
+                AccountResult(ResultText.httpResult(e.code, e.reason))
             } catch (e: java.io.IOException) {
                 AccountResult(if (state.net == "none") "no_net" else "io_${e.javaClass.simpleName}")
             } catch (e: Exception) {
@@ -75,6 +76,7 @@ object CheckRunner {
                 AccountResult("err_${e.javaClass.simpleName}")
             }
             results.add("$tag:${r.code}")
+            trackAdminBlock(context, prefs, email, r.code)
             outcomes.add(AccountOutcome(email, r.code, r.newCount, r.notified))
             newCount += r.newCount
             notified += r.notified
@@ -114,6 +116,24 @@ object CheckRunner {
             ),
         )
         StatusWidget.update(context)
+        RunLog.pruneIfDue(context)
+    }
+
+    /**
+     * Bị IT chặn: báo một lần bằng thông báo hệ thống, không báo lại mỗi lần kiểm. Lần kiểm sau thành công
+     * thì bỏ cờ và gỡ thông báo; lỗi khác (mạng…) không đủ để coi là hết bị chặn (NTF-UC01/BR-10).
+     */
+    private fun trackAdminBlock(context: Context, prefs: Prefs, email: String, code: String) {
+        val blocked = prefs.adminBlocked(email)
+        if (code == ResultText.ADMIN_BLOCKED) {
+            if (!blocked) {
+                prefs.setAdminBlocked(email, true)
+                Notifier.adminBlocked(context, email)
+            }
+        } else if (blocked && !ResultText.isProblem(code)) {
+            prefs.setAdminBlocked(email, false)
+            Notifier.cancelAdminBlocked(context, email)
+        }
     }
 
     private suspend fun checkAccount(context: Context, api: GmailApi, prefs: Prefs, seen: SeenIds, email: String): AccountResult {
@@ -151,8 +171,8 @@ object CheckRunner {
             throw e
         }
 
-        var notified = 0
         var maxLatency = -1L
+        val toNotify = mutableListOf<GmailApi.Meta>()
         val fresh = history.messageIds.filter { "$email|$it" !in seen }
         for (id in fresh.take(MAX_META_PER_ACCOUNT)) {
             val meta = try {
@@ -165,12 +185,14 @@ object CheckRunner {
             val key = "$email|$id"
             // Ghi "đã báo" trước rồi mới phát: app bị giết giữa chừng thì thà sót một thông báo còn hơn báo lặp (BR-7)
             if (!seen.add(key)) continue
-            prefs.saveSeen(seen)
-            if (Notifier.mail(context, email, meta)) {
-                notified++
-                if (meta.internalDate > 0) {
-                    maxLatency = maxOf(maxLatency, (System.currentTimeMillis() - meta.internalDate) / 1000)
-                }
+            toNotify.add(meta)
+        }
+        prefs.saveSeen(seen)
+        // Nhiều thư một lúc (vd thư đến trong giờ nghỉ) thì báo gộp, chỉ kêu một lần (NTF-UC01/BR-1)
+        val notified = Notifier.mails(context, email, toNotify)
+        if (notified > 0) {
+            toNotify.filter { it.internalDate > 0 }.forEach {
+                maxLatency = maxOf(maxLatency, (System.currentTimeMillis() - it.internalDate) / 1000)
             }
         }
         // Chỉ dời mốc sau khi đã xử lý xong các thư của lần này

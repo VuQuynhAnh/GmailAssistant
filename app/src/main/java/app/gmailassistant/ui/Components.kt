@@ -1,6 +1,25 @@
 package app.gmailassistant.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.RichTooltip
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.draw.clip
+import app.gmailassistant.MainActivity
+import app.gmailassistant.UpdateUi
+import app.gmailassistant.UpdateVersion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -94,3 +113,67 @@ fun AuthErrorCard(message: String, onDismiss: () -> Unit) =
         Text(message, color = MaterialTheme.colorScheme.onErrorContainer)
         TextButton(onClick = onDismiss) { Text("Đóng") }
     }
+
+/** Địa chỉ tài khoản; có [notice] thì thêm dấu * đỏ, bấm vào hiện chú thích lý do và cách xử lý. */
+@Composable
+fun AccountName(email: String, notice: String?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(email, fontWeight = FontWeight.Medium)
+        if (notice != null) NoticeMark(notice)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NoticeMark(text: String) {
+    // Giữ chú thích tới khi bấm ra ngoài, vì câu dài cần thời gian đọc
+    val state = rememberTooltipState(isPersistent = true)
+    val scope = rememberCoroutineScope()
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberRichTooltipPositionProvider(),
+        tooltip = { RichTooltip(title = { Text("Lưu ý") }) { Text(text) } },
+        state = state,
+    ) {
+        Text(
+            "*",
+            Modifier.clickable { scope.launch { state.show() } }.padding(horizontal = 8.dp),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+/** Chấm tròn nhỏ báo trạng thái (ổn / tắt / lỗi) đặt trước một dòng chữ. */
+@Composable
+fun StatusDot(color: Color) {
+    Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+}
+
+/** Các bước của nút cập nhật (APP-UC01), dùng ở tab Tổng quan. */
+@Composable
+fun UpdateBlock(a: MainActivity, update: UpdateUi) {
+    when (update) {
+        UpdateUi.Idle -> OutlinedButton(onClick = { a.checkUpdate() }) { Text("Kiểm tra bản mới") }
+        UpdateUi.Checking -> Text("Đang hỏi GitHub…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        is UpdateUi.UpToDate -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Đang dùng bản mới nhất", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { a.checkUpdate() }) { Text("Kiểm lại") }
+        }
+        is UpdateUi.Available -> {
+            val r = update.release
+            Text("Có bản mới: ${r.title.ifBlank { r.tag }}", style = MaterialTheme.typography.titleSmall)
+            if (r.notes.isNotBlank()) Text(UpdateVersion.shortNotes(r.notes, 300), style = MaterialTheme.typography.bodySmall)
+            Button(onClick = { a.installUpdate(r) }, modifier = Modifier.fillMaxWidth()) { Text("Cập nhật ngay") }
+        }
+        is UpdateUi.Downloading -> {
+            Text("Đang tải bản mới… ${update.percent}%")
+            LinearProgressIndicator(progress = { update.percent / 100f }, modifier = Modifier.fillMaxWidth())
+        }
+        UpdateUi.Installing -> Text("Đang cài. Hệ thống có thể hỏi xác nhận; cài xong app tự đóng, mở lại là bản mới.")
+        is UpdateUi.Error -> {
+            Text(update.message, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = { a.checkUpdate() }) { Text("Thử lại") }
+        }
+    }
+}

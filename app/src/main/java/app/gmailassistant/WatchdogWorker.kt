@@ -6,7 +6,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import java.time.LocalTime
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
@@ -19,10 +20,21 @@ class WatchdogWorker(context: Context, params: WorkerParameters) : Worker(contex
         val ctx = applicationContext
         val prefs = Prefs(ctx)
         if (!prefs.enabled) return Result.success()
-        val limitMin = if (CheckWindow.isDay(LocalTime.now())) maxOf(prefs.dayMinutes * 3L, 10L) else 75L
-        val sinceLast = System.currentTimeMillis() - prefs.lastRunAt
-        if (prefs.lastRunAt == 0L || sinceLast > limitMin * 60_000) {
-            RunLog.event(ctx, "chain_broken", "since_last_s=${if (prefs.lastRunAt == 0L) -1 else sinceLast / 1000}")
+        val nowMs = System.currentTimeMillis()
+        val windowStart = prefs.schedule.currentStart(LocalDateTime.now())
+        if (windowStart == null) {
+            // Ngoài giờ thông báo không có lần kiểm nào: chỉ cần còn báo thức chờ đầu khung kế tiếp
+            if (prefs.nextAlarmAt < nowMs - 5 * 60_000) {
+                RunLog.event(ctx, "chain_broken", "off_hours")
+                AlarmScheduler.scheduleNext(ctx)
+            }
+            return Result.success()
+        }
+        // Tính từ lúc khung bắt đầu: lần kiểm cuối của hôm trước không làm khung mới bị coi là đứt chuỗi
+        val reference = maxOf(prefs.lastRunAt, windowStart.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+        val sinceLast = nowMs - reference
+        if (sinceLast > maxOf(prefs.dayMinutes * 3L, 10L) * 60_000) {
+            RunLog.event(ctx, "chain_broken", "since_last_s=${sinceLast / 1000}")
             AlarmScheduler.scheduleIn(ctx, 5_000, "watchdog")
         }
         return Result.success()

@@ -91,14 +91,13 @@ Mục Data Access không cần thêm scope: app tự xin quyền đọc thư lú
 
 Mở **Gmail Assistant**. Lần đầu app vào thẳng tab **Hướng dẫn**: làm lần lượt từng bước, bước xong tự có dấu ✓.
 
-1. **Google Cloud:** bước 1 của tab Hướng dẫn hiện sẵn **Package name** và **SHA-1** của bản đang cài, có nút **Chép**. Dùng hai giá trị này ở Bước 3 nếu chưa làm.
+1. **Google Cloud:** bước 1 của tab Hướng dẫn có nút mở thẳng từng trang cần làm. Package `app.gmailassistant` và SHA-1 lấy ở Bước 3 (app không hiện các giá trị này).
 2. **Thêm tài khoản:** chọn tài khoản → Google báo "Google chưa xác minh ứng dụng này" → **Nâng cao → Đi tới Mail Notifier (không an toàn)** → cho phép quyền đọc thư. Đây là app bạn tự build nên an toàn.
    Lỗi thì app hiện mã và cách xử lý (bảng dưới).
-3. Cấp quyền: thông báo, báo thức chính xác, bỏ tối ưu pin (mỗi bước có nút mở đúng trang).
-4. **Mở cài đặt app** → trong ColorOS cho phép chạy nền và tự khởi động.
-5. Khoá thẻ Gmail Assistant ở màn đa nhiệm (kéo thẻ xuống hoặc bấm biểu tượng khoá).
-6. Bật thông báo nổi / màn khoá của kênh **Thư mới** (ColorOS hay tắt sẵn) → **Gửi thử**.
-7. **Bật theo dõi**. Tuỳ chọn: thêm tiện ích, lưu token để cập nhật trong app.
+3. Cấp quyền: thông báo, báo thức chính xác, bỏ tối ưu pin (mỗi dòng có nút Cấp).
+4. **Mở cài đặt app** → trong ColorOS cho phép chạy nền và tự khởi động; khoá thẻ Gmail Assistant ở màn đa nhiệm.
+5. Bật thông báo nổi / màn khoá của kênh **Thư mới** (ColorOS hay tắt sẵn) → **Gửi thử**.
+6. **Bật theo dõi**. Chỉnh giờ thông báo theo thứ ở tab **Tài khoản** nếu cần. Tuỳ chọn: thêm tiện ích, lưu token để cập nhật trong app.
 
 | Mã lỗi khi thêm tài khoản | Nghĩa | Xử lý |
 |---|---|---|
@@ -112,11 +111,11 @@ Mở **Gmail Assistant**. Lần đầu app vào thẳng tab **Hướng dẫn**: 
 
 | Tab | Nội dung |
 |---|---|
-| Tổng quan | Bật/tắt theo dõi, việc cần xử lý, **lần kiểm gần nhất** (giờ, kết quả từng tài khoản, số thư), lần kế tiếp, Kiểm ngay |
-| Tài khoản | Trạng thái từng tài khoản, Cấp lại quyền, Xoá, Thêm |
-| Thiết lập | Chế độ A/B, chu kỳ ban ngày, quyền hệ thống, gửi thông báo thử, cập nhật app, package + SHA-1 |
-| Nhật ký | Mọi số đo của PoC và 30 sự kiện gần nhất; Xuất CSV |
-| Hướng dẫn | Các bước thiết lập, tự đánh dấu bước đã xong |
+| Tổng quan | Bật/tắt theo dõi, đang trong hay ngoài giờ thông báo, việc cần xử lý, **lần kiểm gần nhất**, lần kế tiếp, Kiểm ngay, phiên bản + **Cập nhật** |
+| Tài khoản | Tài khoản (Cấp lại quyền, Xoá, Thêm), **giờ thông báo theo thứ**, chu kỳ và chế độ A/B, quyền và thông báo thử, token cập nhật, Xuất CSV nhật ký |
+| Hướng dẫn | Các bước thiết lập quan trọng kèm nút mở thẳng trang cần làm, tự đánh dấu bước đã xong |
+
+Giao diện theo Material You: Android 12+ lấy màu theo hình nền, cả trong app và tiện ích.
 
 **Tiện ích màn hình chính:** tab Hướng dẫn → **Thêm tiện ích**. Launcher không hỗ trợ thì thêm tay: giữ tay lên chỗ trống ở màn hình chính → Tiện ích → Gmail Assistant.
 Tiện ích hiện trạng thái, giờ kiểm gần nhất, số thư đã báo, giờ kiểm kế tiếp; nút ↻ kiểm ngay. Nó chỉ cập nhật sau mỗi lần kiểm, không tự đánh thức máy.
@@ -127,23 +126,24 @@ Repo private nên app cần một token GitHub **chỉ đọc**, dán một lầ
 
 1. (PC) GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
 2. Repository access: **Only select repositories** → `GmailAssistant`. Permissions → **Contents: Read-only**. Đặt hạn tuỳ ý, hết hạn thì tạo token mới.
-3. (ĐT) App → **Thiết lập → Cập nhật app** → dán token → **Lưu token**. Token được mã hoá bằng Android Keystore, không hiện lại.
-4. Từ đó: **Kiểm tra bản mới → Cập nhật**. Lần đầu Android bắt cho phép app "cài ứng dụng không rõ nguồn"; hệ thống có thể hỏi xác nhận khi cài. Dữ liệu giữ nguyên.
+3. (ĐT) App → tab **Tài khoản → Cập nhật app** → dán token → **Lưu token**. Token được mã hoá bằng Android Keystore, không hiện lại.
+4. Từ đó: tab **Tổng quan** → **Kiểm tra bản mới → Cập nhật ngay** (mở app cũng tự hỏi, tối đa 6 giờ một lần). Lần đầu Android bắt cho phép app "cài ứng dụng không rõ nguồn"; hệ thống có thể hỏi xác nhận khi cài. Dữ liệu giữ nguyên.
 
 ### Bước 6 – Chạy đo
 
 1. Dùng máy bình thường **một ngày ở chế độ A**, rồi **một ngày ở chế độ B**. Trong ngày có lúc để máy nằm yên trên bàn ≥ 2 giờ.
 2. Chen vào: đổi Wi-Fi ↔ 4G/5G, bật chế độ máy bay 10 phút, khởi động lại máy một lần.
 3. Ghi pin % đầu và cuối mỗi ngày, chụp màn dùng pin và dữ liệu của app trong cài đặt.
-4. Cuối cùng vào tab **Nhật ký** → **Xuất CSV** để lấy nhật ký.
+4. Cuối cùng vào tab **Tài khoản** → **Nhật ký đo → Xuất CSV** rồi phân tích trên máy tính (cột `trigger` để loại lần bấm tay).
 
-Tab **Nhật ký** hiện khoảng cách giữa các lần kiểm theo khung giờ / màn hình / Doze, số lần process chết và lý do.
+App không có màn số đo, chỉ ghi file nhật ký và tự xoá bản ghi quá 7 ngày, nên không nặng máy.
 Nhật ký không ghi địa chỉ email, người gửi, tiêu đề hay token; tài khoản ghi theo số thứ tự (a1, a2).
 
-## Lịch kiểm
+## Giờ thông báo
 
-- 06:30–22:00: mục tiêu mỗi 1 hoặc 2 phút (chọn trong app).
-- 22:00–06:30: mục tiêu mỗi 30 phút.
+- Đặt theo từng thứ, mỗi thứ một hay nhiều khung giờ (tab Tài khoản). Mặc định mọi ngày 06:30–22:00.
+- Trong khung: mục tiêu kiểm mỗi 1 hoặc 2 phút (chọn trong app).
+- Ngoài khung: không kiểm, không báo. Đầu khung kế tiếp app kiểm ngay và báo gộp thư chưa đọc, chỉ kêu một lần.
 
 Đây là mục tiêu. Android/ColorOS quyết định giờ chạy thật; PoC đo xem thực tế giãn tới đâu.
 
@@ -166,16 +166,16 @@ Bẫy giao diện (Compose, Kotlin 2.x bật strong skipping):
 
 | File | Việc |
 |---|---|
-| `CheckWindow.kt` | Lịch kiểm theo khung giờ |
+| `NotifySchedule.kt` | Giờ thông báo theo thứ, lần kiểm kế tiếp |
 | `AlarmScheduler.kt`, `CheckReceiver.kt` | Chuỗi báo thức chính xác (chế độ A) |
-| `DayService.kt` | Dịch vụ nền ban ngày (chế độ B) |
+| `DayService.kt` | Dịch vụ nền trong giờ thông báo (chế độ B) |
 | `RecoveryReceiver.kt`, `WatchdogWorker.kt` | Đặt lại lịch sau khởi động lại, cập nhật, chuỗi đứt |
 | `CheckRunner.kt` | Một lần kiểm mọi tài khoản, ghi nhật ký |
 | `GoogleAuth.kt`, `GmailApi.kt` | Quyền đọc Gmail qua Google Play services, gọi Gmail REST API |
 | `MailFilter.kt`, `SeenIds.kt`, `Notifier.kt`, `MailText.kt` | Lọc thư, chống báo trùng, phát thông báo (tên người gửi, đoạn trích, gom theo tài khoản) |
-| `RunLog.kt`, `Stats.kt`, `DeviceState.kt` | Nhật ký đo và thống kê |
+| `RunLog.kt`, `DeviceState.kt` | Nhật ký đo (xuất CSV, giữ 7 ngày) |
 | `RunSummary.kt` | Tóm tắt lần kiểm gần nhất và lời hiển thị cho mã kết quả |
 | `StatusWidget.kt` | Tiện ích màn hình chính |
-| `AuthError.kt`, `SigningInfo.kt` | Giải thích lỗi thêm tài khoản; SHA-1 của bản đang cài |
+| `AuthError.kt` | Giải thích lỗi thêm tài khoản |
 | `Updater.kt`, `UpdateVersion.kt`, `InstallReceiver.kt`, `SecretStore.kt` | Cập nhật trong app từ GitHub Releases; token mã hoá |
-| `MainActivity.kt`, `ui/` | Màn hình chia tab (`ui/*Tab.kt`); Activity giữ trạng thái và hành động |
+| `MainActivity.kt`, `ui/` | Màn hình 3 tab (`ui/*Tab.kt`, theme Material You `ui/Theme.kt`); Activity giữ trạng thái và hành động |

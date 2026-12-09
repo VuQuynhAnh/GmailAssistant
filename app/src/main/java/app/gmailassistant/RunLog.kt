@@ -55,34 +55,33 @@ object RunLog {
         else -> v.toString().replace(',', ';').replace('\n', ' ').replace('\r', ' ')
     }
 
-    /** Đọc các dòng của nhật ký thành map cột → giá trị. */
-    fun rows(context: Context): List<Map<String, String>> {
-        val f = file(context)
-        if (!f.exists()) return emptyList()
-        val lines = f.readLines()
-        if (lines.isEmpty()) return emptyList()
-        val header = lines.first().split(",")
-        return lines.drop(1).filter { it.isNotBlank() }.map { line ->
-            val cells = line.split(",")
-            header.indices.associate { header[it] to cells.getOrElse(it) { "" } }
+    private const val KEEP_DAYS = 7L
+    private const val DAY_MS = 24 * 60 * 60 * 1000L
+
+    /**
+     * Chỉ giữ [KEEP_DAYS] ngày gần nhất để file không lớn mãi; dọn tối đa một lần mỗi ngày.
+     * Nhật ký chỉ để xuất CSV phân tích trên máy tính (chọn chế độ chạy nền của PoC), app không đọc lại.
+     */
+    fun pruneIfDue(context: Context, nowMs: Long = System.currentTimeMillis()) {
+        val prefs = Prefs(context)
+        if (nowMs - prefs.lastLogPruneAt < DAY_MS) return
+        prefs.lastLogPruneAt = nowMs
+        synchronized(this) {
+            val f = file(context)
+            if (!f.exists()) return
+            f.writeText(keepRecent(f.readLines(), nowMs - KEEP_DAYS * DAY_MS).joinToString("\n", postfix = "\n"))
         }
     }
 
-    /** Lần kiểm do người dùng bấm (trong app hoặc trên tiện ích): làm khoảng cách đo được ngắn đi giả tạo. */
-    val USER_TRIGGERS = setOf("manual", "widget")
-
-    /** Lần kiểm do lịch chạy, để đo chu kỳ thực tế (NTF-UC02/BR-6). */
-    fun runPoints(rows: List<Map<String, String>>): List<RunPoint> = rows
-        .filter { it["event"] == "run" && it["trigger"] !in USER_TRIGGERS }
-        .mapNotNull { r ->
-            val ts = r["ts"]?.toLongOrNull() ?: return@mapNotNull null
-            val idle = when {
-                r["deep_idle"] == "1" -> "doze"
-                r["light_idle"] == "1" -> "light"
-                else -> "none"
-            }
-            RunPoint(ts, "${r["window"]}/${r["screen"]}/$idle")
+    /** Dòng tiêu đề và các dòng có `ts` từ [cutoffMs] trở đi; dòng không đọc được thời điểm thì giữ lại. */
+    fun keepRecent(lines: List<String>, cutoffMs: Long): List<String> {
+        val header = lines.firstOrNull() ?: return lines
+        val idx = header.split(",").indexOf("ts")
+        if (idx < 0) return lines
+        return listOf(header) + lines.drop(1).filter { line ->
+            line.isNotBlank() && (line.split(",").getOrNull(idx)?.toLongOrNull() ?: Long.MAX_VALUE) >= cutoffMs
         }
+    }
 
     /**
      * Ghi lý do process của app bị chết kể từ lần ghi trước (Android 11+). Đây là cách đo ColorOS có dừng app không:

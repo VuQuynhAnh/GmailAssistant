@@ -16,6 +16,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.provider.Settings
+import java.time.LocalDateTime
 
 object Notifier {
     const val CH_MAIL = "mail"
@@ -24,6 +25,7 @@ object Notifier {
     private const val GMAIL_PACKAGE = "com.google.android.gm"
     private const val TAG_MAIL = "mail"
     private const val TAG_SUMMARY = "mail-summary"
+    private const val TAG_BLOCKED = "admin-blocked"
 
     /** Màu nhấn của app (xanh của icon), cho tên app và nút trên thông báo. */
     const val ACCENT = 0xFF1A73E8.toInt()
@@ -45,7 +47,7 @@ object Notifier {
         )
         nm.createNotificationChannel(
             NotificationChannel(CH_STATUS, "Trạng thái theo dõi", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Cần cấp lại quyền, dịch vụ ban ngày đang chạy"
+                description = "Cần cấp lại quyền, dịch vụ nền đang chạy"
             },
         )
     }
@@ -61,14 +63,21 @@ object Notifier {
             .putExtra(Settings.EXTRA_CHANNEL_ID, CH_MAIL)
 
     /**
-     * Báo một thư mới (NTF-UC01/BR-5, BR-6):
+     * Báo các thư mới của một tài khoản trong một lần kiểm (NTF-UC01/BR-1, BR-5, BR-6):
      * - tiêu đề là tên người gửi, dòng chính là tiêu đề thư, mở rộng ra thì thấy thêm đoạn trích;
      * - thiếu người gửi hay tiêu đề vẫn báo, vì ưu tiên phát được thông báo;
-     * - bấm vào mở app Gmail; Gmail Assistant không tự hiển thị nội dung.
-     * Thư của cùng một tài khoản gom thành một nhóm.
+     * - bấm vào mở app Gmail; Gmail Assistant không tự hiển thị nội dung;
+     * - thư của cùng tài khoản gom thành nhóm. Nhiều thư một lúc (vd thư dồn trong giờ nghỉ) thì các thư lẻ
+     *   im lặng, chỉ thông báo tóm tắt "n thư mới" kêu một lần.
+     * Trả về số thư đã báo (0 khi chưa có quyền thông báo).
      */
-    fun mail(context: Context, email: String, meta: GmailApi.Meta): Boolean =
-        post(context, email, meta.id, meta.from, meta.subject, meta.snippet, meta.internalDate)
+    fun mails(context: Context, email: String, metas: List<GmailApi.Meta>): Int {
+        if (metas.isEmpty() || !canPost(context)) return 0
+        val batch = metas.size > 1
+        metas.forEach { post(context, email, it.id, it.from, it.subject, it.snippet, it.internalDate, silent = batch) }
+        postGroupSummary(context, email, alert = batch)
+        return metas.size
+    }
 
     /** Thông báo thử với dữ liệu giả, để xem cách hiển thị và quyền thông báo mà không cần thư thật (NTF-UC02/BR-7). */
     fun test(context: Context): Boolean = post(
@@ -79,6 +88,7 @@ object Notifier {
         subject = "Đây là thông báo thử của Gmail Assistant",
         snippet = "Thấy thông báo này nổi lên đầu màn hình và trên màn khoá là cài đặt thông báo đã ổn.",
         receivedAt = System.currentTimeMillis(),
+        silent = false,
     )
 
     private fun post(
@@ -89,6 +99,7 @@ object Notifier {
         subject: String?,
         snippet: String?,
         receivedAt: Long,
+        silent: Boolean,
     ): Boolean {
         if (!canPost(context)) return false
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -115,16 +126,22 @@ object Notifier {
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion(context, "Có thư mới", email))
             .setGroup(group)
+            // Trong nhóm: thư lẻ im lặng khi báo gộp, để tóm tắt kêu thay
+            .setGroupAlertBehavior(if (silent) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_ALL)
             .setContentIntent(openGmail(context, messageId.hashCode()))
             .setAutoCancel(true)
             .build()
         nm.notify(TAG_MAIL, "$email|$messageId".hashCode(), n)
-        postGroupSummary(context, nm, email, group)
         return true
     }
 
-    /** Từ hai thư trở lên của một tài khoản: một dòng tóm tắt "n thư mới" liệt kê người gửi và tiêu đề. */
-    private fun postGroupSummary(context: Context, nm: NotificationManager, email: String, group: String) {
+    /**
+     * Từ hai thư trở lên của một tài khoản: một thông báo tóm tắt "n thư mới" liệt kê người gửi và tiêu đề.
+     * [alert]: tóm tắt kêu (báo gộp); không thì im vì thư lẻ vừa kêu rồi.
+     */
+    private fun postGroupSummary(context: Context, email: String, alert: Boolean) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val group = "mail:$email"
         val items = nm.activeNotifications.filter {
             it.tag == TAG_MAIL && it.notification.group == group &&
                 (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0
@@ -148,8 +165,7 @@ object Notifier {
             .setPublicVersion(publicVersion(context, text, email))
             .setGroup(group)
             .setGroupSummary(true)
-            // Thư lẻ đã kêu rồi, tóm tắt không kêu thêm
-            .setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
+            .setGroupAlertBehavior(if (alert) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_CHILDREN)
             .setContentIntent(openGmail(context, group.hashCode()))
             .setAutoCancel(true)
             .build()
@@ -206,17 +222,47 @@ object Notifier {
         context.getSystemService(NotificationManager::class.java).notify("reauth", email.hashCode(), n)
     }
 
-    /** Thông báo thường trực bắt buộc của dịch vụ nền ban ngày (chế độ B). */
+    /** IT công ty chặn app đọc Gmail của tài khoản: báo một lần để người dùng biết vì sao không còn thông báo thư. */
+    fun adminBlocked(context: Context, email: String) {
+        if (!canPost(context)) return
+        val n = Notification.Builder(context, CH_STATUS)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setColor(ACCENT)
+            .setContentTitle("IT công ty đã chặn quyền đọc thư")
+            .setContentText(email)
+            .setStyle(
+                Notification.BigTextStyle().bigText(
+                    "$email\nQuản trị viên Google Workspace không cho app đọc Gmail của tài khoản này. " +
+                        "Chỉ IT mở lại được; các tài khoản khác vẫn được kiểm.",
+                ),
+            )
+            .setContentIntent(openApp(context))
+            .setAutoCancel(true)
+            .build()
+        context.getSystemService(NotificationManager::class.java).notify(TAG_BLOCKED, email.hashCode(), n)
+    }
+
+    fun cancelAdminBlocked(context: Context, email: String) =
+        context.getSystemService(NotificationManager::class.java).cancel(TAG_BLOCKED, email.hashCode())
+
+    /** Thông báo thường trực bắt buộc của dịch vụ nền trong giờ thông báo (chế độ B). */
     fun serviceNotification(context: Context): Notification =
         Notification.Builder(context, CH_STATUS)
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(ACCENT)
             .setContentTitle("Đang theo dõi thư")
-            .setContentText("Kiểm mỗi ${Prefs(context).dayMinutes} phút tới 22:00")
+            .setContentText(serviceText(context))
             .setShowWhen(false)
             .setContentIntent(openApp(context))
             .setOngoing(true)
             .build()
+
+    private fun serviceText(context: Context): String {
+        val prefs = Prefs(context)
+        val end = prefs.schedule.currentEnd(LocalDateTime.now())
+        val until = if (end != null) " tới %02d:%02d".format(end.hour, end.minute) else ""
+        return "Kiểm mỗi ${prefs.dayMinutes} phút$until"
+    }
 
     private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
         context, 0, Intent(context, MainActivity::class.java),
