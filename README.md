@@ -174,7 +174,7 @@ Nhật ký không ghi địa chỉ email, người gửi, tiêu đề hay token;
 - **Tiện ích:** đổi ngày âm ↔ dương.
 - **Cài đặt:** giao diện Sáng / Tối / Theo hệ thống (áp cả cho widget), thêm widget.
 - **Widget lịch tháng** 4x4; chạm một ngày thì lịch mở đúng ngày đó.
-- **Ô ngày** 1x1 (kéo rộng được tới 2x2): tờ lịch nhỏ ghi thứ, ngày dương, ngày âm hôm nay; Chủ nhật và ngày nghỉ lễ
+- **Ô ngày** 1x1 cỡ bằng icon app, có nhãn "Lịch âm" bên dưới như tên icon: tờ lịch nhỏ ghi thứ, ngày dương, ngày âm hôm nay; Chủ nhật và ngày nghỉ lễ
   số đỏ, mùng 1 và rằm ngày âm đỏ; sang ngày mới tự đổi. Chạm để mở lịch ở hôm nay. Ô ngày thay cho icon "Lịch âm"
   đổi theo ngày, vì launcher ColorOS không đưa được icon riêng của tiện ích ra màn hình chính.
 

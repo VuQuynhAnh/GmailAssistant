@@ -10,7 +10,7 @@ import android.net.Uri
 import android.widget.RemoteViews
 
 /**
- * Widget ô ngày 1x1 (CAL-UC03): tờ lịch nhỏ thay cho icon "Lịch âm" đổi theo ngày, vì launcher ColorOS
+ * Widget ô ngày 1x1 (CAL-UC03): tờ lịch cỡ bằng icon app, thay cho icon "Lịch âm" đổi theo ngày, vì launcher ColorOS
  * không đưa được icon của tiện ích ra màn hình chính. Hiện thứ, ngày dương, ngày âm hôm nay; chạm thì mở
  * lịch ở hôm nay. Sang ngày mới được vẽ lại cùng widget lịch tháng (báo thức nửa đêm ở [MonthWidgetProvider]).
  */
@@ -48,14 +48,14 @@ class DayWidgetProvider : AppWidgetProvider() {
             val red = if (dark) RED_DARK else RED
             val tile = DayText.tile(MonthGrid.todayJd())
             val views = RemoteViews(ctx.packageName, R.layout.lunar_day_widget)
-            views.setInt(android.R.id.background, "setBackgroundResource",
-                if (dark) R.drawable.lunar_widget_bg else R.drawable.lunar_widget_bg_light)
+            views.setInt(R.id.day_tile, "setBackgroundResource",
+                if (dark) R.drawable.lunar_day_bg_dark else R.drawable.lunar_day_bg_light)
             views.setTextViewText(R.id.day_weekday, tile.weekday)
             views.setTextViewText(R.id.day_solar, tile.day)
             views.setTextColor(R.id.day_solar, if (tile.dayRed) red else if (dark) INK_DARK else INK_LIGHT)
             views.setTextViewText(R.id.day_lunar, tile.lunar)
             views.setTextColor(R.id.day_lunar, if (tile.lunarRed) red else if (dark) MUTED_DARK else MUTED_LIGHT)
-            views.setOnClickPendingIntent(android.R.id.background, openIntent(ctx, id))
+            views.setOnClickPendingIntent(R.id.day_root, openIntent(ctx, id))
             manager.updateAppWidget(id, views)
         }
 

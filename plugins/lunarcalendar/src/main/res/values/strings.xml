@@ -3,7 +3,7 @@
     <string name="lunar_app_name">Lịch âm</string>
     <string name="lunar_widget_description">Lịch tháng có ngày âm, ngày lễ, tiết khí và can chi hôm nay</string>
     <string name="lunar_day_widget_name">Lịch âm hôm nay</string>
-    <string name="lunar_day_widget_description">Ô ngày 1x1: thứ, ngày dương và ngày âm hôm nay; chạm để mở lịch</string>
+    <string name="lunar_day_widget_description">Ô ngày cỡ bằng icon: thứ, ngày dương và ngày âm hôm nay; chạm để mở lịch</string>
     <string name="lunar_pin_month">Thêm lịch tháng 4x4</string>
     <string name="lunar_pin_day">Thêm ô ngày 1x1</string>
     <string name="lunar_pin_manual">Giữ ngón tay ở chỗ trống trên màn hình chính → Tiện ích → Personal Extension → Lịch âm hoặc Lịch âm hôm nay, kéo ra màn hình.</string>

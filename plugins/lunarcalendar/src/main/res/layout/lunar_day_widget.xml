@@ -1,60 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ô ngày 1x1 dạng tờ lịch: gáy đỏ ghi thứ, số ngày dương to, ngày âm nhỏ bên dưới.
-     Chữ tự co theo kích thước ô (người dùng có thể kéo rộng widget) -->
+<!-- Ô ngày cỡ bằng icon app: tờ lịch 56dp (gáy đỏ ghi thứ, số ngày dương, ngày âm) và nhãn "Lịch âm" bên dưới
+     như tên icon, để đứng thẳng hàng với các icon khác trên màn hình chính. Phần còn lại của ô widget trong suốt -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@android:id/background"
+    android:id="@+id/day_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/lunar_widget_bg_light"
+    android:gravity="center"
     android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/day_weekday"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:autoSizeMaxTextSize="14sp"
-        android:autoSizeMinTextSize="7sp"
-        android:autoSizeTextType="uniform"
-        android:background="@drawable/lunar_day_header"
-        android:gravity="center"
-        android:maxLines="1"
-        android:paddingLeft="6dp"
-        android:paddingTop="2dp"
-        android:paddingRight="6dp"
-        android:paddingBottom="2dp"
-        android:text="THỨ BA"
-        android:textColor="#FFFDF7"
-        android:textStyle="bold" />
+    <LinearLayout
+        android:id="@+id/day_tile"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@drawable/lunar_day_bg_light"
+        android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/day_solar"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="2.4"
-        android:autoSizeMaxTextSize="64sp"
-        android:autoSizeMinTextSize="14sp"
-        android:autoSizeTextType="uniform"
-        android:fontFamily="sans-serif-medium"
-        android:gravity="center"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:text="17"
-        android:textColor="#1F1F23" />
+        <TextView
+            android:id="@+id/day_weekday"
+            android:layout_width="match_parent"
+            android:layout_height="15dp"
+            android:autoSizeMaxTextSize="9sp"
+            android:autoSizeMinTextSize="6sp"
+            android:autoSizeTextType="uniform"
+            android:background="@drawable/lunar_day_header"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:text="THỨ BA"
+            android:textColor="#FFFDF7"
+            android:textStyle="bold" />
 
+        <TextView
+            android:id="@+id/day_solar"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:autoSizeMaxTextSize="26sp"
+            android:autoSizeMinTextSize="12sp"
+            android:autoSizeTextType="uniform"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="17"
+            android:textColor="#1F1F23" />
+
+        <TextView
+            android:id="@+id/day_lunar"
+            android:layout_width="match_parent"
+            android:layout_height="12dp"
+            android:layout_marginBottom="3dp"
+            android:autoSizeMaxTextSize="9sp"
+            android:autoSizeMinTextSize="6sp"
+            android:autoSizeTextType="uniform"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingLeft="3dp"
+            android:paddingRight="3dp"
+            android:text="9/10 ÂL"
+            android:textColor="#6B6B70" />
+    </LinearLayout>
+
+    <!-- Nhãn như tên icon: chữ trắng có bóng để đọc được trên mọi hình nền -->
     <TextView
-        android:id="@+id/day_lunar"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:autoSizeMaxTextSize="14sp"
-        android:autoSizeMinTextSize="7sp"
-        android:autoSizeTextType="uniform"
-        android:gravity="center"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
         android:maxLines="1"
-        android:paddingLeft="6dp"
-        android:paddingRight="6dp"
-        android:paddingBottom="4dp"
-        android:text="9/10 ÂL"
-        android:textColor="#6B6B70" />
+        android:shadowColor="#99000000"
+        android:shadowDy="1"
+        android:shadowRadius="3"
+        android:text="@string/lunar_app_name"
+        android:textColor="#FFFFFF"
+        android:textSize="12sp" />
 </LinearLayout>

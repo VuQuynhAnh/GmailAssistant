@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nền tờ lịch của ô ngày, bo góc như icon app (giao diện tối) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FF18181B" />
+    <corners android:radius="14dp" />
+</shape>
