@@ -73,7 +73,7 @@ fun AccountsTab(a: MainActivity) {
                     Modifier.fillMaxWidth().clickable { opened = email }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    StatusDot(ResultText.accountStatus(outcome, reauth))
+                    AccountDot(ResultText.accountStatus(outcome, reauth))
                     Text(email, Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.Medium)
                     Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
                 }
@@ -174,17 +174,18 @@ fun AccountsTab(a: MainActivity) {
 }
 
 /**
- * Chi tiết một tài khoản (NTF-UC02/BR-9): trạng thái Gmail, Chat bằng lời, lý do và cách xử lý; cấp lại quyền, xoá.
- * Nút Chat ghi "Cấp lại quyền Chat" khi đã cấp, để thống nhất với Gmail.
+ * Chi tiết một tài khoản (NTF-UC02/BR-9), dùng ở tab Tài khoản và Tổng quan: trạng thái Gmail, Chat bằng lời, lý do và
+ * cách xử lý; cấp lại quyền; xoá khi có [onRemove] (chỉ ở tab Tài khoản). Nút Chat ghi "Cấp lại quyền Chat" khi đã cấp,
+ * để thống nhất với Gmail.
  */
 @Composable
-private fun AccountDialog(
+fun AccountDialog(
     a: MainActivity,
     email: String,
     reauth: Boolean,
     outcome: AccountOutcome?,
     workspace: Boolean,
-    onRemove: () -> Unit,
+    onRemove: (() -> Unit)?,
     onClose: () -> Unit,
 ) {
     val gmailLine = when {
@@ -205,7 +206,7 @@ private fun AccountDialog(
         confirmButton = { TextButton(onClick = onClose) { Text("Đóng") } },
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusDot(ResultText.accountStatus(outcome, reauth))
+                AccountDot(ResultText.accountStatus(outcome, reauth))
                 Text(email, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
             }
         },
@@ -222,7 +223,9 @@ private fun AccountDialog(
                         Text(if (ResultText.chatGranted(outcome)) "Cấp lại quyền Chat" else "Cấp quyền Chat")
                     }
                 }
-                TextButton(onClick = onRemove, modifier = Modifier.fillMaxWidth()) { Text("Xoá tài khoản", color = error) }
+                if (onRemove != null) {
+                    TextButton(onClick = onRemove, modifier = Modifier.fillMaxWidth()) { Text("Xoá tài khoản", color = error) }
+                }
             }
         },
     )

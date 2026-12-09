@@ -97,6 +97,18 @@ class RunSummaryTest {
     }
 
     @Test
+    fun `chấm tổng của tab Tổng quan`() {
+        // SC: NTF-UC02-SC1
+        assertEquals(AccountStatus.OK, ResultText.overallStatus(listOf(AccountStatus.OK, AccountStatus.OK), systemProblem = false))
+        assertEquals(
+            AccountStatus.NEEDS_GRANT,
+            ResultText.overallStatus(listOf(AccountStatus.OK, AccountStatus.NEEDS_GRANT), systemProblem = false),
+        )
+        assertEquals(AccountStatus.NOT_CONNECTED, ResultText.overallStatus(listOf(AccountStatus.OK), systemProblem = true))
+        assertEquals(AccountStatus.NOT_CONNECTED, ResultText.overallStatus(emptyList(), systemProblem = false))
+    }
+
+    @Test
     fun `nút Chat ghi Cấp lại quyền khi đã cấp`() {
         // SC: NTF-UC02-SC6
         assertTrue(ResultText.chatGranted(AccountOutcome("c", "ok", chatCode = "ok")))

@@ -4,22 +4,28 @@ import com.personalextension.core.ui.InfoRow
 import com.personalextension.core.ui.SectionCard
 import com.personalextension.core.ui.StatusDot
 import com.personalextension.core.ui.TabPage
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.personalextension.gmail.AlarmScheduler
+import com.personalextension.gmail.ChatFilter
 import com.personalextension.gmail.MainActivity
 import com.personalextension.gmail.Notifier
 import com.personalextension.gmail.Prefs
@@ -44,9 +50,9 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
     val summary = prefs.lastSummary
     val next = StatusWidget.nextCheckAt(prefs)
     val now = System.currentTimeMillis()
-    val notices = summary?.accounts?.map {
-        ResultText.accountNotice(it.code, prefs.needsReauth(it.email)) ?: ResultText.accountNotice(it.chatCode, reauth = false)
-    }.orEmpty()
+    // Trạng thái từng tài khoản theo lần kiểm gần nhất, cùng cách tính với tab Tài khoản (NTF-UC02/BR-9)
+    val rows = accounts.map { email -> Triple(email, prefs.needsReauth(email), summary?.outcomeOf(email)) }
+    var opened by remember { mutableStateOf<String?>(null) }
     val checking = a.checking.value
     val statusLine = if (enabled) schedule.statusText(LocalDateTime.now()) else "Bật để app tự kiểm thư"
     val modeText = modeLabel(prefs.mode) +
@@ -61,10 +67,12 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
     if (schedule.isEmpty) warnings.add(Warning("Chưa đặt giờ thông báo nào") { go(Tab.ACCOUNTS) })
     if (!Notifier.canPost(a)) warnings.add(Warning("Chưa cho phép thông báo") { a.requestNotifications() })
     if (!AlarmScheduler.canExact(a)) warnings.add(Warning("Chưa cho phép báo thức chính xác") { a.requestExactAlarm() })
-    val dot = when {
-        !enabled -> MaterialTheme.colorScheme.outline
-        warnings.isNotEmpty() -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.primary
+    // Chấm tổng cùng bảng màu với tài khoản; tắt theo dõi thì xám
+    val systemProblem = schedule.isEmpty || !Notifier.canPost(a) || !AlarmScheduler.canExact(a)
+    val dot = if (!enabled) {
+        MaterialTheme.colorScheme.outline
+    } else {
+        statusColor(ResultText.overallStatus(rows.map { (_, reauth, o) -> ResultText.accountStatus(o, reauth) }, systemProblem))
     }
 
     TabPage("Gmail Assistant") {
@@ -103,27 +111,32 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
                     "${formatTime(summary.ts)} · ${ResultText.ago(now, summary.ts)} · ${ResultText.triggerLabel(summary.trigger)}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (summary.accounts.isEmpty()) Text("Không có tài khoản để kiểm")
-                summary.accounts.forEachIndexed { i, o ->
-                    Column {
-                        AccountName(o.email, notices.getOrNull(i))
-                        Text(
-                            ResultText.accountLine(o),
-                            color = if (ResultText.isProblem(o.code)) MaterialTheme.colorScheme.error else Color.Unspecified,
-                        )
-                        ResultText.chatLine(o)?.let {
-                            Text(
-                                "Chat: $it",
-                                color = if (ResultText.isProblem(o.chatCode)) MaterialTheme.colorScheme.error else Color.Unspecified,
-                            )
-                        }
+            }
+            // Mỗi tài khoản: chấm + địa chỉ + số thư/tin vừa báo; bấm vào hiện chi tiết như ở tab Tài khoản
+            rows.forEach { (email, reauth, o) ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { opened = email }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AccountDot(ResultText.accountStatus(o, reauth))
+                    Text(email, Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.Medium)
+                    ResultText.notifiedText(o)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    Text("›", Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleLarge)
                 }
             }
             if (enabled) InfoRow("Lần kiểm kế tiếp", formatTime(next))
             Button(onClick = { a.checkNow() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
                 Text(if (checking) "Đang kiểm…" else "Kiểm ngay")
             }
+        }
+    }
+
+    opened?.let { email ->
+        rows.firstOrNull { it.first == email }?.let { (_, reauth, o) ->
+            AccountDialog(a, email, reauth, o, ChatFilter.isWorkspace(email), onRemove = null, onClose = { opened = null })
         }
     }
 }

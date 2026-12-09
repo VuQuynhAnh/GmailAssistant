@@ -159,6 +159,13 @@ object ResultText {
         return maxOf(gmail, chat)
     }
 
+    /**
+     * Chấm tổng ở đầu tab Tổng quan: chưa có tài khoản hay thiếu điều kiện chung để báo thư (chưa đặt giờ,
+     * chưa cho thông báo, chưa cho báo thức chính xác) là chưa kết nối; còn lại lấy tài khoản xấu nhất (NTF-UC02/BR-1).
+     */
+    fun overallStatus(accounts: List<AccountStatus>, systemProblem: Boolean): AccountStatus =
+        if (systemProblem || accounts.isEmpty()) AccountStatus.NOT_CONNECTED else accounts.maxOrNull() ?: AccountStatus.OK
+
     /** Đã cấp quyền Chat: lần kiểm gần nhất có đọc Chat và Google không báo thiếu quyền. Chưa kiểm lần nào là chưa biết, coi như chưa cấp. */
     fun chatGranted(outcome: AccountOutcome?): Boolean =
         outcome != null && outcome.chatCode.isNotEmpty() && outcome.chatCode != CHAT_GRANT
@@ -204,6 +211,16 @@ object ResultText {
             o.newCount == o.notified -> "$text · ${o.notified} thư đã báo"
             else -> "$text · ${o.newCount} thư mới, đã báo ${o.notified}"
         }
+    }
+
+    /** Số thư, tin vừa báo ở lần kiểm gần nhất cho dòng tài khoản của tab Tổng quan; không báo gì thì `null`. */
+    fun notifiedText(o: AccountOutcome?): String? {
+        if (o == null) return null
+        val parts = listOfNotNull(
+            o.notified.takeIf { it > 0 }?.let { "$it thư" },
+            o.chatNotified.takeIf { it > 0 }?.let { "$it tin" },
+        )
+        return if (parts.isEmpty()) null else "Báo " + parts.joinToString(", ")
     }
 
     /** Dòng Chat của tài khoản; `null` khi tài khoản không đọc Chat. */

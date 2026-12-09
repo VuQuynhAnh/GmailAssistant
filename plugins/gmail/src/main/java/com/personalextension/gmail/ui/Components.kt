@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.personalextension.core.ui.StatusDot
 import com.personalextension.gmail.AccountStatus
 import com.personalextension.gmail.Prefs
 import java.time.Instant
@@ -57,30 +58,28 @@ fun Choice(label: String, selected: Boolean, hint: String? = null, onClick: () -
 }
 
 /** Tên cách chạy nền cho người dùng (NTF-UC02/BR-10). */
-fun modeLabel(mode: String): String = if (mode == Prefs.MODE_ALARM) "Hẹn giờ từng lần" else "Chạy liên tục trong giờ"
+fun modeLabel(mode: String): String = if (mode == Prefs.MODE_ALARM) "Ưu tiên tối ưu pin" else "Ưu tiên thông báo chính xác"
 
 /** Giải thích cụ thể từng cách chạy nền, hiện khi bấm dấu ! (NTF-UC02/BR-10). */
 fun modeHint(mode: String): String = if (mode == Prefs.MODE_ALARM) {
     "Mỗi lần kiểm, app hẹn Android đánh thức máy sau chu kỳ đã chọn, kiểm xong lại ngủ. Không có thông báo thường trực, " +
-        "ít tốn pin. Khi màn hình tắt lâu và máy nằm yên, Android giới hạn số lần đánh thức mỗi giờ nên các lần kiểm " +
-        "có thể thưa hơn chu kỳ. Cần quyền Báo thức chính xác."
+        "ít tốn pin. Đổi lại, khi màn hình tắt lâu và máy nằm yên, Android giới hạn số lần đánh thức mỗi giờ nên thư " +
+        "có thể tới chậm hơn chu kỳ. Cần quyền Báo thức chính xác."
 } else {
-    "Trong giờ thông báo app chạy liên tục và tự kiểm theo chu kỳ, kể cả khi máy nằm yên, nên kiểm đều hơn. " +
+    "Trong giờ thông báo app chạy liên tục và tự kiểm theo chu kỳ, kể cả khi máy nằm yên, nên thư được báo đúng chu kỳ hơn. " +
         "Android bắt buộc hiện thông báo thường trực trong lúc chạy; tốn pin hơn. Hết giờ thông báo app tự dừng, " +
         "tới khung giờ sau tự chạy lại."
 }
 
-/** Màu chấm trạng thái tài khoản: xanh lá bình thường, vàng cần cấp quyền, đỏ chưa kết nối (NTF-UC02/BR-9). */
-private fun statusColor(status: AccountStatus): Color = when (status) {
+/** Màu chấm trạng thái tài khoản (cả chấm tổng của tab Tổng quan): xanh lá bình thường, vàng cần cấp quyền, đỏ chưa kết nối (NTF-UC02/BR-9). */
+fun statusColor(status: AccountStatus): Color = when (status) {
     AccountStatus.OK -> Color(0xFF2E7D32)
     AccountStatus.NEEDS_GRANT -> Color(0xFFF9A825)
     AccountStatus.NOT_CONNECTED -> Color(0xFFD32F2F)
 }
 
 @Composable
-fun StatusDot(status: AccountStatus) {
-    Box(Modifier.size(12.dp).clip(CircleShape).background(statusColor(status)))
-}
+fun AccountDot(status: AccountStatus) = StatusDot(statusColor(status))
 
 /** Một dòng chú thích ba màu, dưới danh sách tài khoản. */
 @Composable
@@ -92,7 +91,7 @@ fun StatusLegend() {
             AccountStatus.NOT_CONNECTED to "Chưa kết nối",
         ).forEach { (status, label) ->
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                StatusDot(status)
+                AccountDot(status)
                 Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -119,15 +118,6 @@ fun AuthErrorCard(message: String, onDismiss: () -> Unit) =
         Text(message, color = MaterialTheme.colorScheme.onErrorContainer)
         TextButton(onClick = onDismiss) { Text("Đóng") }
     }
-
-/** Địa chỉ tài khoản; có [notice] thì thêm dấu * đỏ, bấm vào hiện chú thích lý do và cách xử lý. */
-@Composable
-fun AccountName(email: String, notice: String?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(email, fontWeight = FontWeight.Medium)
-        if (notice != null) NoticeMark("*", "Lưu ý", notice, MaterialTheme.colorScheme.error)
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
