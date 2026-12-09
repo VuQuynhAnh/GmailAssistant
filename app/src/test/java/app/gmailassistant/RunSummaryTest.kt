@@ -34,7 +34,7 @@ class RunSummaryTest {
         assertEquals(s, RunSummary.parse(s.serialize()))
         assertEquals(3, s.notified)
         assertFalse(s.hasProblem)
-        assertEquals("Ổn · 2 tin đã báo", ResultText.chatLine(s.accounts[0]))
+        assertEquals("Đã kết nối · 2 tin đã báo", ResultText.chatLine(s.accounts[0]))
         val blocked = s.copy(accounts = listOf(AccountOutcome("nv@congty.example", "ok", chatCode = ResultText.CHAT_BLOCKED)))
         assertTrue(blocked.hasProblem)
         val old = RunSummary.parse("5\talarm\na@example.com\tok\t0\t0")!!
@@ -52,10 +52,16 @@ class RunSummaryTest {
     @Test
     fun `kết quả từng tài khoản bằng lời`() {
         // SC: NTF-UC02-SC1
-        assertEquals("Ổn · 1 thư đã báo", ResultText.accountLine(AccountOutcome("a", "ok", 1, 1)))
-        assertEquals("Ổn · 3 thư mới, đã báo 1", ResultText.accountLine(AccountOutcome("a", "ok", 3, 1)))
-        assertEquals("Ổn", ResultText.accountLine(AccountOutcome("a", "ok")))
-        assertEquals("Cần cấp lại quyền", ResultText.accountLine(AccountOutcome("b", "auth_ui")))
+        assertEquals("Đã kết nối · 1 thư đã báo", ResultText.accountLine(AccountOutcome("a", "ok", 1, 1)))
+        assertEquals("Đã kết nối · 3 thư mới, đã báo 1", ResultText.accountLine(AccountOutcome("a", "ok", 3, 1)))
+        assertEquals("Đã kết nối", ResultText.accountLine(AccountOutcome("a", "ok")))
+        assertEquals("Đã kết nối · Từ giờ báo thư mới", ResultText.accountLine(AccountOutcome("a", "init")))
+        assertEquals("Chưa kết nối · Cần cấp lại quyền", ResultText.accountLine(AccountOutcome("b", "auth_ui")))
+        assertEquals("Chưa kết nối · Không có mạng", ResultText.accountLine(AccountOutcome("b", "no_net")))
+        assertEquals(
+            "Chưa kết nối · Cần cấp quyền Chat",
+            ResultText.chatLine(AccountOutcome("c", "ok", chatCode = ResultText.CHAT_GRANT)),
+        )
         assertEquals("Không có mạng", ResultText.describe("no_net"))
         assertTrue(ResultText.describe("http_503").contains("Google"))
         assertTrue(ResultText.describe("http_403").contains("403"))

@@ -130,17 +130,28 @@ object ResultText {
 
     fun isProblem(code: String): Boolean = code !in NORMAL
 
+    /** Trạng thái hiện ở từng tài khoản: người dùng chỉ cần biết app đọc được hay không, lỗi thì kèm lý do. */
+    const val CONNECTED = "Đã kết nối"
+    const val NOT_CONNECTED = "Chưa kết nối"
+
+    private fun connection(code: String, initText: String): String = when {
+        code == "ok" -> CONNECTED
+        code == "init" -> "$CONNECTED · $initText"
+        isProblem(code) -> "$NOT_CONNECTED · ${describe(code)}"
+        else -> "$CONNECTED · ${describe(code)}"
+    }
+
     fun describe(code: String): String = when {
-        code == "ok" -> "Ổn"
+        code == "ok" -> CONNECTED
         code == "init" -> "Đã lấy mốc, từ giờ báo thư mới"
         code == "resync" -> "Đồng bộ lại mốc"
         code == "skip_time" -> "Để lần sau (hết thời gian)"
         code == "auth_ui" -> "Cần cấp lại quyền"
         code == ADMIN_BLOCKED -> "Bị IT công ty chặn · đã ngừng tự kiểm"
         code == CHAT_BLOCKED -> "Bị chặn (thường do IT) · đã ngừng tự kiểm Chat"
-        code == CHAT_GRANT -> "Chưa cấp quyền đọc Chat"
-        code == CHAT_NO_APP -> "Chưa cấu hình Chat app trong Google Cloud"
-        code == CHAT_API_OFF -> "Chưa bật Google Chat API"
+        code == CHAT_GRANT -> "Cần cấp quyền Chat"
+        code == CHAT_NO_APP -> "Cần cấu hình Chat app trong Google Cloud"
+        code == CHAT_API_OFF -> "Cần bật Google Chat API"
         code.startsWith("auth_") -> "Không lấy được quyền (${code.removePrefix("auth_")})"
         code == "http_401" -> "Quyền hết hạn (401)"
         code == "http_403" -> "Bị từ chối (403): Gmail API chưa bật hoặc bị chặn"
@@ -154,7 +165,7 @@ object ResultText {
     }
 
     fun accountLine(o: AccountOutcome): String {
-        val text = describe(o.code)
+        val text = connection(o.code, "Từ giờ báo thư mới")
         return when {
             o.code != "ok" || o.newCount == 0 -> text
             o.newCount == o.notified -> "$text · ${o.notified} thư đã báo"
@@ -165,7 +176,7 @@ object ResultText {
     /** Dòng Chat của tài khoản; `null` khi tài khoản không đọc Chat. */
     fun chatLine(o: AccountOutcome): String? {
         if (o.chatCode.isEmpty()) return null
-        val text = if (o.chatCode == "init") "Đã lấy mốc, từ giờ báo tin mới" else describe(o.chatCode)
+        val text = connection(o.chatCode, "Từ giờ báo tin mới")
         return if (o.chatCode == "ok" && o.chatNotified > 0) "$text · ${o.chatNotified} tin đã báo" else text
     }
 

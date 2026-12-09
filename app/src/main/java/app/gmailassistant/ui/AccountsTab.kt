@@ -43,9 +43,9 @@ fun AccountsTab(a: MainActivity) {
     val notices = rows.map { (_, reauth, outcome) ->
         ResultText.accountNotice(outcome?.code, reauth) ?: ResultText.accountNotice(outcome?.chatCode, reauth = false)
     }
-    // Dòng Chat: chỉ tài khoản Workspace; chưa kiểm Chat lần nào thì nhắc cấp quyền
+    // Dòng Chat: chỉ tài khoản Workspace; chưa kiểm Chat lần nào là chưa kết nối
     val chatLines = rows.map { (email, _, outcome) ->
-        if (!ChatFilter.isWorkspace(email)) null else outcome?.let { ResultText.chatLine(it) } ?: "Chưa kiểm Chat lần nào"
+        if (!ChatFilter.isWorkspace(email)) null else outcome?.let { ResultText.chatLine(it) } ?: ResultText.NOT_CONNECTED
     }
     val chatBad = rows.map { (_, _, outcome) -> outcome != null && outcome.chatCode.isNotEmpty() && ResultText.isProblem(outcome.chatCode) }
     val error = a.authError.value
@@ -67,9 +67,9 @@ fun AccountsTab(a: MainActivity) {
             rows.forEachIndexed { i, (email, reauth, outcome) ->
                 if (i > 0) HorizontalDivider()
                 val line = when {
-                    reauth -> "Cần cấp lại quyền"
+                    reauth -> "${ResultText.NOT_CONNECTED} · Cần cấp lại quyền"
                     outcome != null -> ResultText.accountLine(outcome)
-                    else -> "Chưa kiểm lần nào"
+                    else -> ResultText.NOT_CONNECTED
                 }
                 val bad = reauth || (outcome != null && ResultText.isProblem(outcome.code))
                 AccountName(email, notices[i])
