@@ -200,6 +200,15 @@ private class CircleView(
     }
     private val dim = Paint().apply { color = 0x99000000.toInt() }
 
+    /** Hệ thống huỷ lần chạm giữa chừng: bỏ nét đang vẽ */
+    private fun reset() {
+        path.reset()
+        points.clear()
+        selection = null
+        invalidate()
+        onCircled(null, false)
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         fit = CropMath.fit(image.width, image.height, w.toFloat(), h.toFloat())
     }
