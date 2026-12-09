@@ -5,7 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Khoá ký cố định (release-key.p12 ở gốc repo, CI tạo một lần, mật khẩu ở Secret ANDROID_KEYSTORE_PASSWORD).
+// Khoá ký cố định: CI giải từ Secret ANDROID_KEYSTORE_BASE64 ra thư mục tạm, mật khẩu ở Secret ANDROID_KEYSTORE_PASSWORD.
+// Repo công khai nên khoá không nằm trong repo.
 // SHA-1 của khoá phải cố định vì OAuth client Android của Google (tiện ích Gmail) đăng ký theo nó.
 // Không có khoá thì ký bằng khoá debug: chỉ để chạy thử, đăng nhập Google sẽ không qua.
 val releaseKeystore = System.getenv("ANDROID_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }

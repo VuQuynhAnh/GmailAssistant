@@ -4,3 +4,8 @@ local.properties
 .idea/
 *.iml
 .DS_Store
+
+# Khoá ký chỉ ở Secret CI (repo công khai)
+*.p12
+*.jks
+*.keystore

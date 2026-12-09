@@ -45,28 +45,28 @@ jobs:
         run: gradle --no-daemon testReleaseUnitTest
 
       # Khoá ký cố định: OAuth client Android của Google đăng ký theo SHA-1 của khoá, nên khoá không được đổi.
-      # Lần build đầu tự tạo khoá rồi lưu vào repo (release-key.p12, repo private); mật khẩu chỉ nằm ở Secret.
+      # Repo công khai nên khoá chỉ nằm ở Secret ANDROID_KEYSTORE_BASE64 (base64 của release-key.p12), giải ra thư mục tạm.
+      # Không bao giờ tự tạo khoá mới: khoá khác là mọi máy phải gỡ app và thêm Gmail lỗi.
       - name: Khoá ký cố định
         env:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [ -z "$KS_PASS" ]; then
-            echo "::error::Chưa đặt Secret ANDROID_KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions)"
+          if [ -z "$KS_PASS" ] || [ -z "$KS_BASE64" ]; then
+            echo "::error::Thiếu Secret ANDROID_KEYSTORE_PASSWORD hoặc ANDROID_KEYSTORE_BASE64 (README, mục Khoá ký)"
             exit 1
           fi
-          KS=release-key.p12
-          if [ ! -f "$KS" ]; then
-            keytool -genkeypair -keystore "$KS" -storetype PKCS12 -storepass "$KS_PASS" -keypass "$KS_PASS" \
-              -alias app -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=GmailAssistant"
-            git add "$KS"
-            git commit -m "chore: khoá ký APK cố định (CI tạo tự động một lần) [skip ci]"
-            git pull --rebase
-            git push
-          fi
-          echo "ANDROID_KEYSTORE_FILE=$GITHUB_WORKSPACE/$KS" >> "$GITHUB_ENV"
+          KS="$RUNNER_TEMP/release-key.p12"
+          printf '%s' "$KS_BASE64" | base64 -d > "$KS"
+          echo "ANDROID_KEYSTORE_FILE=$KS" >> "$GITHUB_ENV"
           # SHA-1 dùng để tạo OAuth client loại Android trong Google Cloud
           SHA1=$(keytool -list -v -keystore "$KS" -storetype PKCS12 -storepass "$KS_PASS" -alias app | grep -m1 "SHA1:" | sed 's/.*SHA1: *//')
           echo "SHA-1 của khoá ký: $SHA1"
+          # SHA-1 đã đăng ký ở OAuth client Android (không bí mật). Khác là dán nhầm khoá hoặc sai mật khẩu: dừng, không phát hành
+          if [ "$SHA1" != "FF:A4:2C:DC:0E:3E:6B:B1:CF:C9:A8:67:91:52:67:6C:93:C9:C2:35" ]; then
+            echo "::error::Khoá ký trong Secret không khớp SHA-1 đã đăng ký (sai base64, sai mật khẩu hoặc nhầm khoá)"
+            exit 1
+          fi
           echo "SIGNING_SHA1=$SHA1" >> "$GITHUB_ENV"
 
       - name: Build APK
@@ -90,49 +90,20 @@ jobs:
             --generate-notes \
             --target "${{ github.sha }}" --latest
 
-      # App tự cập nhật từ repo công khai chỉ chứa APK (mã nguồn và khoá ký vẫn ở repo private này), nên không cần token
-      # trong app. Secret RELEASES_TOKEN: token fine-grained chỉ cho repo đó, quyền Contents: Read and write.
-      # Chưa đặt Secret thì bỏ qua bước này (chỉ cảnh báo), bản phát hành private ở trên vẫn có.
-      - name: Phát hành công khai (cho nút cập nhật trong app)
-        id: public
-        env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          PUBLIC_REPO: VuQuynhAnh/PersonalExtension-releases
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::Chưa đặt Secret RELEASES_TOKEN: app chưa tự cập nhật được (README, mục Cập nhật ngay trong app)"
-            exit 0
-          fi
-          tag="pex-v${{ github.run_number }}"
-          # Ghi chú công khai lấy từ bản phát hành private vừa tạo: cách cài, SHA-1 khoá ký (không bí mật), danh sách thay đổi
-          GH_TOKEN="${{ github.token }}" gh release view "$tag" --json body -q .body > "$RUNNER_TEMP/notes.md"
-          gh release create "$tag" "$RUNNER_TEMP/personalextension.apk" \
-            --repo "$PUBLIC_REPO" \
-            --title "Personal Extension 0.2.${{ github.run_number }}" \
-            --notes-file "$RUNNER_TEMP/notes.md" \
-            --latest
-          echo "published=true" >> "$GITHUB_OUTPUT"
-
       # Cập nhật mục giữa hai dấu BUILD:START / BUILD:END trong README; commit có [skip ci] để không build vòng lặp
       - name: Cập nhật README
         env:
           VERSION: 0.2.${{ github.run_number }}
           RUN_NUMBER: ${{ github.run_number }}
           REPO: ${{ github.repository }}
-          PUBLISHED: ${{ steps.public.outputs.published }}
         run: |
           export BUILD_TIME="$(TZ=Asia/Ho_Chi_Minh date '+%Y-%m-%d %H:%M') (giờ VN)"
           export COMMIT="$(git rev-parse --short "$GITHUB_SHA")"
           python3 - <<'PY'
           import os, re
           e = os.environ
-          # Chưa phát hành công khai (chưa đặt RELEASES_TOKEN) thì link repo công khai sẽ 404: trỏ về bản trong repo này
-          if e.get("PUBLISHED") == "true":
-              apk = ("[personalextension.apk](https://github.com/VuQuynhAnh/PersonalExtension-releases/releases/latest/download/personalextension.apk) "
-                     "(repo công khai chỉ chứa APK; link luôn trỏ tới bản mới nhất)")
-          else:
-              apk = (f"[personalextension.apk](https://github.com/{e['REPO']}/releases/latest/download/personalextension.apk) "
-                     "(repo private, cần đăng nhập GitHub; chưa có bản công khai vì chưa đặt Secret RELEASES_TOKEN)")
+          apk = (f"[personalextension.apk](https://github.com/{e['REPO']}/releases/latest/download/personalextension.apk) "
+                 "(link luôn trỏ tới bản mới nhất)")
           block = "\n".join([
               "<!-- BUILD:START -->",
               "## Bản mới nhất",

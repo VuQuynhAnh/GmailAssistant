@@ -22,7 +22,7 @@ không báo trùng. Khi PEX chạy ổn thì gỡ hai app cũ.
 *(CI tự cập nhật mục này sau mỗi lần build, đừng sửa tay.)*
 
 - Phiên bản: **0.2.18** (build #18, commit `4576dda`, 2026-12-09 14:17 (giờ VN))
-- Tải APK: [personalextension.apk](https://github.com/VuQuynhAnh/PersonalExtension/releases/latest/download/personalextension.apk) (repo private, cần đăng nhập GitHub; chưa có bản công khai vì chưa đặt Secret RELEASES_TOKEN)
+- Tải APK: [personalextension.apk](https://github.com/VuQuynhAnh/PersonalExtension/releases/latest/download/personalextension.apk) (link luôn trỏ tới bản mới nhất)
 - Thay đổi: xem [Releases](https://github.com/VuQuynhAnh/PersonalExtension/releases)
 - SHA-1 khoá ký (OAuth client Android): `FF:A4:2C:DC:0E:3E:6B:B1:CF:C9:A8:67:91:52:67:6C:93:C9:C2:35`
 <!-- BUILD:END -->
@@ -32,7 +32,7 @@ không báo trùng. Khi PEX chạy ổn thì gỡ hai app cũ.
 Mỗi lần push code lên nhánh `main`, GitHub Actions (`.github/workflows/android.yml`) tự chạy:
 
 1. Unit test. Sai thì dừng, không phát hành.
-2. Build APK, ký bằng khoá cố định `release-key.p12` (lần đầu CI tự tạo và commit vào repo).
+2. Build APK, ký bằng khoá cố định lấy từ Secret (repo công khai nên khoá không nằm trong repo; CI không bao giờ tự tạo khoá mới).
 3. Tạo bản phát hành `pex-v<số build>` trên GitHub, đính `personalextension.apk`, ghi chú kèm SHA-1 và danh sách thay đổi.
 4. Cập nhật mục **Bản mới nhất** ở trên (commit tự động có `[skip ci]` nên không build lặp).
 
@@ -43,14 +43,18 @@ Chỉ sửa file `.md` thì không build lại. Muốn build tay: tab **Actions*
 
 **(PC)** làm trên trình duyệt máy tính, **(ĐT)** làm trên điện thoại.
 
-### Bước 1 – Đặt mật khẩu khoá ký (PC, một lần)
+### Bước 1 – Khoá ký (PC, một lần)
 
-1. Mở repo trên GitHub → **Settings** (góc trên bên phải repo).
-2. Menu trái: **Secrets and variables → Actions**.
-3. **New repository secret**:
-   - Name: `ANDROID_KEYSTORE_PASSWORD`
-   - Secret: một mật khẩu tự nghĩ (vd 16 ký tự ngẫu nhiên). **Cất ở chỗ an toàn**: mất thì phải tạo khoá mới và cấu hình lại Google Cloud.
-4. **Add secret**.
+App ký bằng một khoá cố định `release-key.p12`: Google nhận app theo SHA-1 của khoá (OAuth client, Bước 3) và Android chỉ
+cho cài đè bản cùng khoá. Repo công khai nên khoá **chỉ nằm ở Secret**, bản gốc cất ngoài repo (`.gitignore` chặn `*.p12`).
+
+1. Mở repo trên GitHub → **Settings** → menu trái **Secrets and variables → Actions** → mục **Repository secrets** → **New repository secret**.
+2. `ANDROID_KEYSTORE_PASSWORD`: mật khẩu của khoá.
+3. `ANDROID_KEYSTORE_BASE64`: nội dung khoá dạng base64. Trên Windows, mở PowerShell ở thư mục có `release-key.p12`, chạy
+   `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/release-key.p12")) | Set-Clipboard` rồi dán vào ô Secret.
+
+CI kiểm SHA-1 của khoá phải đúng SHA-1 đã đăng ký (Bước 3), sai là dừng. **Cất khoá và mật khẩu ở chỗ an toàn**: mất thì
+phải tạo khoá mới, mọi máy gỡ app cài lại và sửa SHA-1 trong Google Cloud.
 
 ### Bước 2 – Build APK (PC)
 
@@ -58,8 +62,6 @@ Chỉ sửa file `.md` thì không build lại. Muốn build tay: tab **Actions*
 2. Chờ khoảng 5–10 phút:
    - ✅ xanh: sang bước 3.
    - ❌ đỏ: bấm vào lần chạy → bấm bước bị đỏ → chép các dòng lỗi để sửa.
-
-Lần build đầu CI tự tạo khoá ký `release-key.p12` và commit vào repo; các lần sau dùng lại, không tạo lại.
 
 ### Bước 3 – Lấy SHA-1 và cấu hình Google Cloud (PC, một lần)
 
@@ -99,10 +101,9 @@ App chỉ đọc: danh sách phòng, tin, mình là thành viên nào, cài đ�
 
 ### Bước 4 – Cài APK lên điện thoại (ĐT)
 
-1. Tải `personalextension.apk`. Repo private nên phải đăng nhập GitHub; chọn một trong hai cách:
-   - mở GitHub bằng trình duyệt trên điện thoại (đã đăng nhập) → bấm link **Tải APK** trong mục **Bản mới nhất**
-     (hoặc Releases → bản mới nhất → Assets → `personalextension.apk`); hoặc
-   - tải về PC rồi chuyển sang điện thoại (cáp, gửi Zalo cho chính mình…).
+1. Tải `personalextension.apk` (repo công khai, không cần đăng nhập): mở link **Tải APK** trong mục **Bản mới nhất** bằng
+   trình duyệt trên điện thoại (hoặc Releases → bản mới nhất → Assets → `personalextension.apk`), hoặc tải về PC rồi
+   chuyển sang điện thoại.
 2. Mở file APK để cài. ColorOS có thể chặn:
    - Hiện cảnh báo nguồn không xác định: cho phép app bạn dùng để mở file.
    - ColorOS bản Trung Quốc thường có chế độ "thuần khiết / bảo vệ cài đặt" chặn APK ngoài cửa hàng:
@@ -146,21 +147,10 @@ Tiện ích hiện trạng thái, giờ kiểm gần nhất, số thư đã báo
 ### Cập nhật ngay trong app
 
 Một nút cho cả app (mọi tiện ích): Personal Extension → tab **Cài đặt** → **Kiểm tra bản mới → Cập nhật ngay** (mở app cũng tự hỏi, tối đa 6 giờ một lần).
-App tải APK từ repo **công khai** `VuQuynhAnh/PersonalExtension-releases`, repo này chỉ chứa APK; mã nguồn và khoá ký vẫn ở repo private này.
+App hỏi bản phát hành mới nhất của chính repo này (công khai, không cần token) rồi tải `personalextension.apk`.
 Lần đầu Android bắt cho phép app "cài ứng dụng không rõ nguồn"; hệ thống có thể hỏi xác nhận khi cài. Dữ liệu giữ nguyên.
-
-Thiết lập một lần trên PC để CI đẩy được APK sang repo công khai:
-
-1. GitHub → **New repository** → tên `PersonalExtension-releases` (hoặc đổi tên repo `GmailAssistant-releases` cũ), chọn **Public**, tích **Add a README file** (repo trống thì không tạo được bản phát hành).
-2. **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**: Repository access **Only select repositories** → `PersonalExtension-releases`; Permissions → **Contents: Read and write**. Đặt hạn tuỳ ý, hết hạn thì tạo token mới và dán lại ở bước 3.
-3. Repo `PersonalExtension` (private) → **Settings → Secrets and variables → Actions → New repository secret**: tên `RELEASES_TOKEN`, giá trị là token vừa tạo.
-4. Tab **Actions** → workflow **Android** → **Run workflow** để có bản công khai đầu tiên.
-
-Chưa đặt Secret thì CI vẫn build và phát hành ở repo private, chỉ bỏ qua bước công khai (có cảnh báo).
-Đã đặt mà mục Bản mới nhất vẫn ghi "chưa đặt Secret RELEASES_TOKEN" nghĩa là CI không đọc được secret: secret phải nằm ở
-**Repository secrets** của repo `PersonalExtension` (không phải Environment secrets, Dependabot hay Codespaces, không phải
-repo `PersonalExtension-releases`), tên đúng `RELEASES_TOKEN`; sửa xong chạy lại bước 4. Token sai quyền hay hết hạn thì
-bước "Phát hành công khai" của CI báo đỏ. App chỉ thấy bản mới khi repo công khai đã có bản đó. Ghi chú bản phát hành công khai gồm cách cài, SHA-1 khoá ký (không bí mật) và tiêu đề các commit.
+Bản 0.2.19 trở về trước tìm bản mới ở repo `PersonalExtension-releases` (không còn dùng) nên luôn báo "không có bản mới":
+cài tay một lần bản mới nhất (Bước 4), từ đó nút cập nhật chạy.
 
 ### Bước 6 – Chạy đo
 
@@ -218,7 +208,7 @@ GitHub Actions (`.github/workflows/android.yml`): Java 17, Gradle 8.11.1.
 | Việc | Lệnh (gốc repo) |
 |---|---|
 | Unit test (mọi module) | `gradle --no-daemon testReleaseUnitTest` |
-| Build APK | `gradle --no-daemon assembleRelease` (cần khoá ký và Secret `ANDROID_KEYSTORE_PASSWORD`) |
+| Build APK | `gradle --no-daemon assembleRelease` (cần biến môi trường `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`; không có thì ký khoá debug) |
 
 Khi sửa workflow hoặc README: giữ hai dòng chú thích ẩn BUILD:START / BUILD:END bao quanh mục Bản mới nhất, CI dựa vào đó để ghi bản mới nhất.
 

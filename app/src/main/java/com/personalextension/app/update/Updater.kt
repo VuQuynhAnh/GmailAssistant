@@ -14,12 +14,12 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Cập nhật cả app (mọi tiện ích) lên bản mới nhất ngay trong app (APP-UC01): hỏi GitHub Releases của repo công khai
- * chỉ chứa APK (mã nguồn vẫn ở repo private), tải APK rồi giao cho trình cài đặt của Android cài đè. Không cần token.
+ * PersonalExtension, tải APK rồi giao cho trình cài đặt của Android cài đè. Không cần token.
  * Cùng khoá ký nên dữ liệu và quyền giữ nguyên.
  */
 object Updater {
-    /** CI đẩy APK sang đây sau mỗi lần build. */
-    const val RELEASE_REPO = "VuQuynhAnh/PersonalExtension-releases"
+    /** CI phát hành APK ở chính repo mã nguồn (công khai) sau mỗi lần build. */
+    const val RELEASE_REPO = "VuQuynhAnh/PersonalExtension"
     private const val APK_NAME = "personalextension.apk"
 
     data class Release(val tag: String, val title: String, val notes: String, val assetUrl: String, val size: Long)
