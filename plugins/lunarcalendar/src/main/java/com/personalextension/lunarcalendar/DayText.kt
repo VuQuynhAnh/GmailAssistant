@@ -14,6 +14,20 @@ data class DayDetail(
     val tietKhi: String,
 )
 
+/** Chữ trên widget ô ngày 1x1 (CAL-UC03/BR-2) */
+data class DayTile(
+    /** "THỨ BA", "CHỦ NHẬT" */
+    val weekday: String,
+    /** Ngày dương: "17" */
+    val day: String,
+    /** Ngày âm kèm tháng: "9/10 ÂL", tháng nhuận "9/6n ÂL" */
+    val lunar: String,
+    /** Chủ nhật hoặc ngày nghỉ lễ: số ngày dương tô đỏ */
+    val dayRed: Boolean,
+    /** Mùng 1 hoặc rằm: ngày âm tô đỏ để thấy ngay ngày cúng */
+    val lunarRed: Boolean,
+)
+
 /** Kết quả đổi ngày: câu hiện ra, kèm ngày dương để "Xem trên lịch" (null khi không đổi được) */
 data class ConvertResult(val text: String, val date: SolarDate?)
 
@@ -32,6 +46,19 @@ object DayText {
             holidays = if (holidays.isEmpty()) null else holidays.joinToString(" · ") { it.name },
             canChi = MonthGrid.canChiText(lunar),
             tietKhi = tiet.name + if (tiet.startsToday) " (bắt đầu hôm nay)" else "",
+        )
+    }
+
+    fun tile(jd: Int): DayTile {
+        val s = LunarCalendar.jdToDate(jd)
+        val lunar = LunarCalendar.solarToLunar(s.day, s.month, s.year)
+        val off = Holidays.holidaysOf(s.day, s.month, s.year, lunar).any { it.off }
+        return DayTile(
+            weekday = MonthGrid.weekdayName(jd).uppercase(),
+            day = s.day.toString(),
+            lunar = "${lunar.day}/${lunar.month}${if (lunar.leap) "n" else ""} ÂL",
+            dayRed = off || MonthGrid.weekdayIndex(jd) == 6,
+            lunarRed = lunar.day == 1 || lunar.day == 15,
         )
     }
 }

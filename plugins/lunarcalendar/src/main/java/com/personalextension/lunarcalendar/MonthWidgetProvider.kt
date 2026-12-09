@@ -32,8 +32,7 @@ class MonthWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onDisabled(ctx: Context) {
-        // Không còn widget nào trên màn hình chính: bỏ báo thức nửa đêm
-        ctx.getSystemService(AlarmManager::class.java)?.cancel(midnightIntent(ctx))
+        cancelMidnightIfUnused(ctx)
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -58,8 +57,8 @@ class MonthWidgetProvider : AppWidgetProvider() {
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_DATE_CHANGED -> {
                 renderAll(ctx)
-                // Sang ngày mới thì icon app cũng đổi số ngày
-                DayIcon.update(ctx)
+                // Ô ngày 1x1 dùng chung báo thức này để sang ngày mới
+                DayWidgetProvider.renderAll(ctx)
                 scheduleMidnight(ctx)
             }
         }
@@ -200,6 +199,14 @@ class MonthWidgetProvider : AppWidgetProvider() {
             Intent(ctx, MonthWidgetProvider::class.java).setAction(ACTION_MIDNIGHT),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+
+        /** Không còn widget lịch tháng lẫn ô ngày nào trên màn hình chính: bỏ báo thức nửa đêm */
+        fun cancelMidnightIfUnused(ctx: Context) {
+            val manager = AppWidgetManager.getInstance(ctx)
+            val months = manager.getAppWidgetIds(ComponentName(ctx, MonthWidgetProvider::class.java))
+            if (months.isNotEmpty() || DayWidgetProvider.ids(ctx).isNotEmpty()) return
+            ctx.getSystemService(AlarmManager::class.java)?.cancel(midnightIntent(ctx))
+        }
 
         /**
          * Hẹn vẽ lại lúc 0 giờ 1 phút đêm nay (giờ máy) để ô "hôm nay" và dòng cuối sang ngày mới.

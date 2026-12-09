@@ -79,11 +79,10 @@ class MainActivity : Activity() {
         setTheme(if (dark) android.R.style.Theme_Material_NoActionBar else android.R.style.Theme_Material_Light_NoActionBar)
         super.onCreate(savedInstanceState)
         c = if (dark) AppColors.DARK else AppColors.LIGHT
-        // Icon app hiện ngày hôm nay; hẹn 0 giờ đổi icon dù chưa đặt widget nào. Vẽ lại widget để ăn
-        // theo chế độ sáng/tối hiện tại của máy (khi chọn "Theo hệ thống")
-        DayIcon.update(this)
+        // Vẽ lại widget để ăn theo ngày hôm nay và chế độ sáng/tối hiện tại của máy (khi chọn "Theo hệ thống")
         MonthWidgetProvider.scheduleMidnight(this)
         MonthWidgetProvider.renderAll(this)
+        DayWidgetProvider.renderAll(this)
 
         val todayJd = MonthGrid.todayJd()
         if (savedInstanceState != null) {
@@ -132,7 +131,7 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Quay lại app đang chạy nền (bấm icon): luôn về tab Lịch ở hôm nay (user chốt 2026-11-18), kể cả
+     * Quay lại lịch đang chạy nền (bấm ô ngày, mở từ Personal Extension): luôn về tab Lịch ở hôm nay (user chốt 2026-11-18), kể cả
      * khi đã qua ngày mới. Android gọi onNewIntent trước onRestart, nên mở từ widget thì giữ ngày vừa chọn.
      */
     override fun onRestart() {
@@ -649,6 +648,7 @@ class MainActivity : Activity() {
                     // Đổi là áp ngay cho app và widget (CAL-UC02/BR-1, BR-2); dựng lại màn hình với bảng màu mới
                     if (AppTheme.save(this@MainActivity, mode)) {
                         MonthWidgetProvider.renderAll(this@MainActivity)
+                        DayWidgetProvider.renderAll(this@MainActivity)
                         recreate()
                     }
                 }
@@ -658,18 +658,19 @@ class MainActivity : Activity() {
         col.addView(look, topMargin(12))
 
         val widget = card()
-        widget.addView(text("Widget lịch tháng", 16f, c.ink, bold = true))
-        widget.addView(text("Lịch tháng 4x4 trên màn hình chính, chạy không cần mạng.", 12f, c.muted), topMargin(2))
-        widget.addView(button(getString(R.string.lunar_pin_widget), filled = false) { pinWidget() }, topMargin(12))
+        widget.addView(text("Widget màn hình chính", 16f, c.ink, bold = true))
+        widget.addView(text("Lịch tháng 4x4, hoặc ô ngày 1x1 hiện thứ, ngày dương và ngày âm hôm nay. Chạy không cần mạng.", 12f, c.muted), topMargin(2))
+        widget.addView(button(getString(R.string.lunar_pin_month), filled = false) { pinWidget(MonthWidgetProvider::class.java) }, topMargin(12))
+        widget.addView(button(getString(R.string.lunar_pin_day), filled = false) { pinWidget(DayWidgetProvider::class.java) }, topMargin(8))
         col.addView(widget, topMargin(12))
 
         return scroll(col)
     }
 
-    private fun pinWidget() {
+    private fun pinWidget(provider: Class<*>) {
         val manager = getSystemService(AppWidgetManager::class.java)
         if (manager != null && manager.isRequestPinAppWidgetSupported) {
-            manager.requestPinAppWidget(ComponentName(this, MonthWidgetProvider::class.java), null, null)
+            manager.requestPinAppWidget(ComponentName(this, provider), null, null)
         } else {
             Toast.makeText(this, getString(R.string.lunar_pin_manual), Toast.LENGTH_LONG).show()
         }

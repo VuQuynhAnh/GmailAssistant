@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ô ngày 1x1, kéo rộng được tới 2x2. Sang ngày mới được vẽ lại nhờ báo thức nửa đêm của widget lịch tháng;
+     3 giờ tự cập nhật một lần chỉ để phòng khi báo thức bị lỡ -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="40dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="40dp"
+    android:minResizeHeight="40dp"
+    android:maxResizeWidth="180dp"
+    android:maxResizeHeight="180dp"
+    android:targetCellWidth="1"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="10800000"
+    android:initialLayout="@layout/lunar_day_widget"
+    android:previewLayout="@layout/lunar_day_widget"
+    android:description="@string/lunar_day_widget_description"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />

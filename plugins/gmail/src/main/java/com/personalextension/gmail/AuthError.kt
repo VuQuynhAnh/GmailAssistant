@@ -31,8 +31,12 @@ object AuthError {
         16, 12501 -> "Đã huỷ ở màn Google. Thêm lại và bấm Cho phép; gặp cảnh báo \"chưa xác minh\" thì bấm Nâng cao → Đi tới ứng dụng."
         // NETWORK_ERROR
         7 -> "Không có mạng (mã 7). Kiểm kết nối rồi thử lại."
-        // INTERNAL_ERROR / TIMEOUT
-        8, 15 -> "Google Play services lỗi tạm thời (mã $statusCode). Thử lại sau ít phút."
+        // INTERNAL_ERROR: hay gặp nhất khi Google Cloud chưa có OAuth client cho đúng package và SHA-1 của app
+        // (vd vừa đổi package), chỉ đôi khi là lỗi tạm thời của Play services
+        8 -> "Google Play services báo lỗi mã 8. Thường do Google Cloud chưa có OAuth client cho app này. " +
+            "$SETUP_HINT Đã đúng hết thì thử lại sau ít phút."
+        // TIMEOUT
+        15 -> "Google Play services quá thời gian chờ (mã 15). Thử lại sau ít phút."
         null -> "Màn Google đóng mà không trả kết quả: đã huỷ, hoặc cấu hình Google Cloud chưa đúng. $SETUP_HINT"
         else -> "Google báo lỗi mã $statusCode. $SETUP_HINT"
     }

@@ -60,4 +60,25 @@ class DayTextTest {
         assertEquals(missing, DateConvert.toSolar("1", "1", "2101", leap = false))
         assertEquals(missing, DateConvert.toSolar("31", "1", "2024", leap = false))
     }
+
+    // SC: CAL-UC03-SC1
+    @Test
+    fun oNgayWidget_thuNgayDuongNgayAm() {
+        // 17/11/2026: thứ Ba, mùng 9 tháng 10 âm, không lễ
+        assertEquals(DayTile("THỨ BA", "17", "9/10 ÂL", dayRed = false, lunarRed = false), DayText.tile(jd(17, 11, 2026)))
+    }
+
+    // SC: CAL-UC03-SC2
+    @Test
+    fun oNgayWidget_toDoChuNhatNghiLeMung1Ram() {
+        // 22/11/2026 Chủ nhật; 02/09/2026 nghỉ Quốc khánh
+        assertEquals(true, DayText.tile(jd(22, 11, 2026)).dayRed)
+        assertEquals("CHỦ NHẬT", DayText.tile(jd(22, 11, 2026)).weekday)
+        assertEquals(true, DayText.tile(jd(2, 9, 2026)).dayRed)
+        // 09/11/2026 mùng 1 tháng 10, 23/11/2026 rằm tháng 10
+        assertEquals(true, DayText.tile(jd(9, 11, 2026)).lunarRed)
+        assertEquals("1/10 ÂL", DayText.tile(jd(9, 11, 2026)).lunar)
+        assertEquals(true, DayText.tile(jd(23, 11, 2026)).lunarRed)
+        assertEquals(false, DayText.tile(jd(23, 11, 2026)).dayRed)
+    }
 }

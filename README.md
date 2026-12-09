@@ -4,12 +4,12 @@
 `com.personalextension.app`), cho máy đích OPPO Find X8, ColorOS 15 bản Trung Quốc. Không máy chủ, không root, không phí.
 
 Mở app là màn **Tiện ích**: mỗi tiện ích một thẻ, bấm để mở, công tắc để bật/tắt. Tắt tiện ích thì nó ngừng mọi việc
-chạy nền và gỡ icon, widget của nó; cài đặt và dữ liệu vẫn giữ. Màn **Cài đặt** có phiên bản và nút cập nhật cả app.
+chạy nền và gỡ widget của nó; cài đặt và dữ liệu vẫn giữ. Màn **Cài đặt** có phiên bản và nút cập nhật cả app.
 
 | Tiện ích | Việc |
 |---|---|
 | **Gmail Assistant** | Tự kiểm Gmail và Google Chat theo khung giờ rồi phát thông báo, vì thông báo Gmail trên máy đích không đáng tin. Đang là **PoC đo khả năng chạy nền**. Chỉ quyền đọc, chỉ lấy metadata |
-| **Lịch âm** | Lịch âm Việt Nam, đổi ngày âm ↔ dương, widget lịch tháng; có **icon "Lịch âm" riêng** trên màn hình chính, hiện ngày dương hôm nay. Chạy hoàn toàn trên máy |
+| **Lịch âm** | Lịch âm Việt Nam, đổi ngày âm ↔ dương, widget lịch tháng 4x4 và **ô ngày 1x1** (thứ, ngày dương, ngày âm hôm nay). Chạy hoàn toàn trên máy |
 
 Chuyển từ app cũ (Gmail Assistant `app.gmailassistant`, Lịch âm `app.mylunarcalendar`): PEX là app mới, cài song song
 được. Gmail phải tạo thêm OAuth client cho package mới (Bước 3) và đăng nhập lại; chỉ bật theo dõi ở **một** app để
@@ -122,6 +122,7 @@ Mở **Personal Extension** → thẻ **Gmail Assistant**. Lần đầu tiện �
 | Mã lỗi khi thêm tài khoản | Nghĩa | Xử lý |
 |---|---|---|
 | 10 | Google không nhận ra app | Bước 3: OAuth client Android đúng package `com.personalextension.app` và đúng SHA-1; đã bật Gmail API |
+| 8 | Thường là chưa có OAuth client cho package `com.personalextension.app` (vd mới chuyển từ app cũ), hiếm khi là lỗi tạm thời của Play services | Làm như mã 10; đã đúng hết thì thử lại sau ít phút |
 | Màn Google báo "access_denied" / đóng không kết quả | App đang ở Testing mà tài khoản chưa là test user | Audience → Test users → thêm địa chỉ đó |
 | 16 / 12501 | Đã huỷ ở màn Google | Thêm lại, bấm Cho phép |
 | 7 | Không có mạng | Kiểm kết nối |
@@ -172,12 +173,13 @@ Nhật ký không ghi địa chỉ email, người gửi, tiêu đề hay token;
   hoặc ‹ › để chuyển tháng; chạm tiêu đề để chọn tháng, năm. Lịch âm tính theo múi giờ +7.
 - **Tiện ích:** đổi ngày âm ↔ dương.
 - **Cài đặt:** giao diện Sáng / Tối / Theo hệ thống (áp cả cho widget), thêm widget.
-- **Widget** lịch tháng 4x4; chạm một ngày thì lịch mở đúng ngày đó.
-- **Icon "Lịch âm"** trên màn hình chính hiện ngày dương hôm nay và mở thẳng vào lịch như một app riêng. Một số launcher
-  xoá icon ngoài màn hình chính khi icon đổi ngày; icon vẫn có trong danh sách ứng dụng.
+- **Widget lịch tháng** 4x4; chạm một ngày thì lịch mở đúng ngày đó.
+- **Ô ngày** 1x1 (kéo rộng được tới 2x2): tờ lịch nhỏ ghi thứ, ngày dương, ngày âm hôm nay; Chủ nhật và ngày nghỉ lễ
+  số đỏ, mùng 1 và rằm ngày âm đỏ; sang ngày mới tự đổi. Chạm để mở lịch ở hôm nay. Ô ngày thay cho icon "Lịch âm"
+  đổi theo ngày, vì launcher ColorOS không đưa được icon riêng của tiện ích ra màn hình chính.
 
-Thêm widget: tab Cài đặt của Lịch âm → "Thêm widget ra màn hình chính", hoặc giữ ngón tay ở chỗ trống trên màn hình
-chính → Tiện ích → Personal Extension → Lịch âm.
+Thêm widget: tab Cài đặt của Lịch âm → "Thêm lịch tháng 4x4" / "Thêm ô ngày 1x1", hoặc giữ ngón tay ở chỗ trống trên
+màn hình chính → Tiện ích → Personal Extension → **Lịch âm** (lịch tháng) hoặc **Lịch âm hôm nay** (ô ngày).
 
 ## Giờ thông báo (Gmail Assistant)
 
@@ -212,7 +214,7 @@ Mỗi tiện ích là một module, chỉ phụ thuộc `core`; không tiện í
 | `:core:api` | `core/api/` | Hợp đồng tiện ích `Plugin.kt`, trạng thái bật/tắt `PluginSwitch.kt` |
 | `:core:ui` | `core/ui/` | Theme Material You và khung giao diện Compose dùng chung |
 | `:plugins:gmail` | `plugins/gmail/` | Tiện ích Gmail Assistant (bảng dưới) |
-| `:plugins:lunarcalendar` | `plugins/lunarcalendar/` | Tiện ích Lịch âm: `LunarCalendar.kt` (thuật toán Hồ Ngọc Đức, múi giờ +7, can chi, tiết khí), `Holidays.kt`, `MonthGrid.kt` + `DayText.kt`, `MainActivity.kt` (View dựng trong code), `MonthWidgetProvider.kt`, `AppTheme.kt` (sáng/tối, icon theo ngày) |
+| `:plugins:lunarcalendar` | `plugins/lunarcalendar/` | Tiện ích Lịch âm: `LunarCalendar.kt` (thuật toán Hồ Ngọc Đức, múi giờ +7, can chi, tiết khí), `Holidays.kt`, `MonthGrid.kt` + `DayText.kt`, `MainActivity.kt` (View dựng trong code), `MonthWidgetProvider.kt` (lịch tháng, báo thức nửa đêm), `DayWidgetProvider.kt` (ô ngày 1x1), `AppTheme.kt` (sáng/tối) |
 
 Thêm tiện ích: tạo module `plugins/<tên>/` (tài nguyên đặt tiền tố riêng), thêm vào `settings.gradle.kts`, cài đặt
 `Plugin`, thêm một dòng vào `PluginRegistry`.
