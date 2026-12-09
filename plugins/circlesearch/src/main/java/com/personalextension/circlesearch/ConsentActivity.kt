@@ -5,6 +5,7 @@ import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import java.lang.ref.WeakReference
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,13 +23,24 @@ class ConsentActivity : ComponentActivity() {
                 CaptureService.start(this, r.resultCode, data)
             } catch (e: Exception) {
                 // Android không cho khởi động dịch vụ chụp: báo lý do thay vì để app bị đóng
-                Toast.makeText(this, "Không chụp được màn hình: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Không chụp được màn hình: ${e.javaClass.simpleName} ${e.message?.take(120) ?: ""}", Toast.LENGTH_LONG).show()
                 TriggerZoneService.setHidden(false)
+                close()
+                return@registerForActivityResult
             }
+            // Màn trong suốt này ở lại tới khi dịch vụ chụp đã chạy nổi (hoặc bị từ chối): app còn ở tiền cảnh thì
+            // Android mới cho chạy nổi loại chụp màn hình. Phòng dịch vụ không báo lại thì tự đóng sau 3 giây.
+            waiting = WeakReference(this)
+            window.decorView.postDelayed({ close() }, 3_000)
         } else {
             // Từ chối: không làm gì thêm, trả lại vùng kích hoạt
             TriggerZoneService.setHidden(false)
+            close()
         }
+    }
+
+    private fun close() {
+        if (isFinishing) return
         finish()
         overridePendingTransitionCompat()
     }
@@ -61,9 +73,24 @@ class ConsentActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        if (waiting?.get() === this) waiting = null
+        super.onDestroy()
+    }
+
     @Suppress("DEPRECATION")
     private fun overridePendingTransitionCompat() {
         // Đóng không hiệu ứng để khung hình chụp không dính màn đang mờ dần
         overridePendingTransition(0, 0)
+    }
+
+    companion object {
+        private var waiting: WeakReference<ConsentActivity>? = null
+
+        /** Dịch vụ chụp đã chạy nổi xong (hay bị từ chối): đóng màn trong suốt đang đợi. Gọi trên luồng chính. */
+        fun release() {
+            waiting?.get()?.close()
+            waiting = null
+        }
     }
 }

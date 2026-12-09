@@ -62,12 +62,12 @@
                 android:value="Giữ một vùng chạm nhỏ trên màn hình do người dùng bật, để mở tính năng khoanh tìm" />
         </service>
 
-        <!-- Chỉ chạy trong lúc chụp một khung hình. shortService chỉ dùng để dừng êm khi Android từ chối
-             chụp (dừng trước khi chạy nổi là Android đóng cả app) -->
+        <!-- Chỉ chạy trong lúc chụp một khung hình. Khởi động bằng startService từ màn xin quyền (không hứa
+             chạy nổi), nên Android từ chối chụp thì dịch vụ dừng êm, không kéo cả app -->
         <service
             android:name=".CaptureService"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection|shortService" />
+            android:foregroundServiceType="mediaProjection" />
 
         <service
             android:name=".CaptureTileService"

@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -37,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.personalextension.core.ui.AppTheme
 import com.personalextension.core.ui.InfoRow
@@ -148,6 +151,10 @@ private fun CircleScreen(a: MainActivity) {
     val gemini = ShareTargets.unavailableReason(a, ShareTargets.GEMINI, "Gemini")
     // Đọc lại mỗi lần quay về màn: vừa lưu ở màn đặt vùng
     var zone by remember(a.tick.intValue) { mutableStateOf(settings.zone) }
+    // Toạ độ nhập tay tính trên màn hình thật (dp, gốc ở góc trên trái)
+    val (screenW, screenH) = ScreenInfo.realSize(a) ?: (a.resources.displayMetrics.widthPixels to a.resources.displayMetrics.heightPixels)
+    val density = a.resources.displayMetrics.density
+    var fromRight by remember(a.tick.intValue) { mutableStateOf(settings.zone.centerX > ZoneConfig.SCALE / 2) }
     val ok = Color(0xFF2E7D32)
     val off = MaterialTheme.colorScheme.outline
 
@@ -188,7 +195,7 @@ private fun CircleScreen(a: MainActivity) {
         SectionCard("Hình, vị trí và cách giữ") {
             Button(onClick = { a.editZone() }, Modifier.fillMaxWidth()) { Text("Đặt vùng trên màn hình") }
             Text(
-                "Kéo vùng tới chỗ muốn đặt, kéo nút tròn ở góc để đổi cỡ; có nút đặt nhanh Quanh camera.",
+                "Kéo vùng tới chỗ muốn đặt, kéo nút tròn ở góc để đổi cỡ; có nút Xoay và đặt nhanh Quanh camera.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -201,9 +208,40 @@ private fun CircleScreen(a: MainActivity) {
                     }
                 }
             }
+            if (zone.shape != ZoneShape.CIRCLE) {
+                OutlinedButton(onClick = { zone = zone.rotated(); a.saveZone(zone) }) {
+                    Text(if (zone.widthDp > zone.heightDp) "Xoay thành dọc" else "Xoay thành ngang")
+                }
+            }
+
+            // Vị trí bằng số: cách mép trái hoặc phải, cách mép trên (CTS-UC02/BR-2)
+            val gap = ZoneGeometry.offsets(zone, screenW, screenH, density)
+            Text("Vị trí (dp)")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = !fromRight, onClick = { fromRight = false })
+                Text("Tính từ mép trái", Modifier.weight(1f))
+                RadioButton(selected = fromRight, onClick = { fromRight = true })
+                Text("Tính từ mép phải", Modifier.weight(1f))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { zone = zone.copy(centerX = 0); a.saveZone(zone) }) { Text("Sát mép trái") }
-                OutlinedButton(onClick = { zone = zone.copy(centerX = ZoneConfig.SCALE); a.saveZone(zone) }) { Text("Sát mép phải") }
+                DpField(if (fromRight) "Cách mép phải" else "Cách mép trái", if (fromRight) gap.rightDp else gap.leftDp, Modifier.weight(1f)) {
+                    zone = ZoneGeometry.moveTo(zone, fromRight, it, gap.topDp, screenW, screenH, density)
+                    a.saveZone(zone)
+                }
+                DpField("Cách mép trên", gap.topDp, Modifier.weight(1f)) {
+                    zone = ZoneGeometry.moveTo(zone, fromRight, if (fromRight) gap.rightDp else gap.leftDp, it, screenW, screenH, density)
+                    a.saveZone(zone)
+                }
+            }
+            Text(
+                "Màn hình ${(screenW / density).roundToInt()} × ${(screenH / density).roundToInt()} dp, gốc toạ độ ở góc trên trái. " +
+                    "Vùng: trái ${gap.leftDp}, phải ${gap.rightDp}, trên ${gap.topDp}, dưới ${gap.bottomDp} dp.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { zone = zone.copy(centerX = 0); fromRight = false; a.saveZone(zone) }) { Text("Sát mép trái") }
+                OutlinedButton(onClick = { zone = zone.copy(centerX = ZoneConfig.SCALE); fromRight = true; a.saveZone(zone) }) { Text("Sát mép phải") }
             }
             LabeledSlider("Chiều rộng", "${zone.widthDp} dp", zone.widthDp, ZoneConfig.MIN_SIZE_DP, ZoneConfig.MAX_WIDTH_DP, 0,
                 { zone = zone.copy(widthDp = it).clamped() }, { a.saveZone(zone) })
@@ -244,6 +282,28 @@ private fun CircleScreen(a: MainActivity) {
             OutlinedButton(onClick = { a.openAppSettings() }) { Text("Mở cài đặt app") }
         }
     }
+}
+
+/**
+ * Ô nhập số dp. Chỉ nhận chữ số; số hợp lệ thì gọi [onValue] ngay. Giá trị thật (sau khi kẹp trong màn hình) đổi
+ * thì ô hiện lại giá trị đó.
+ */
+@Composable
+private fun DpField(label: String, value: Int, modifier: Modifier, onValue: (Int) -> Unit) {
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { input ->
+            val digits = input.filter { it.isDigit() }.take(4)
+            text = digits
+            digits.toIntOrNull()?.let(onValue)
+        },
+        label = { Text(label) },
+        suffix = { Text("dp") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier,
+    )
 }
 
 /** Thanh trượt số nguyên: [onChange] khi kéo (vẽ lại ngay), [onDone] khi thả tay (lưu và áp lên vùng) */

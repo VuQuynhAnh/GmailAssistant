@@ -34,6 +34,7 @@ class EditZoneActivity : Activity() {
     private lateinit var config: ZoneConfig
     private lateinit var editor: ZoneEditorView
     private lateinit var warn: TextView
+    private lateinit var coords: TextView
     private val shapeButtons = mutableMapOf<ZoneShape, TextView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +52,10 @@ class EditZoneActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
         }
         top.addView(pill("Kéo vùng để dời, kéo nút tròn ở góc để đổi cỡ"))
+        coords = pill("")
+        top.addView(coords, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(8)
+        })
         warn = pill("").apply {
             setTextColor(0xFFFFD54F.toInt())
             visibility = View.GONE
@@ -69,6 +74,7 @@ class EditZoneActivity : Activity() {
             shapes.addView(b)
         }
         val actions = row()
+        actions.addView(button("Xoay") { editor.rotate() })
         actions.addView(button("Quanh camera") { aroundCamera() })
         actions.addView(button("Huỷ") { finish() })
         actions.addView(button("Lưu") { save() })
@@ -172,8 +178,13 @@ class EditZoneActivity : Activity() {
      * (trừ lúc app đang mở toàn màn hình). Nhắc để người dùng thử trên máy.
      */
     private fun onEdited() {
+        val r = currentRect()
+        val d = density()
+        // Toạ độ dp tính từ góc trên trái màn hình, cùng số với ô nhập vị trí ở màn Khoanh tìm
+        coords.text = "Cách trái ${(r.x / d).roundToInt()} · phải ${((screenW() - r.x - r.width) / d).roundToInt()} · " +
+            "trên ${(r.y / d).roundToInt()} dp\nRộng ${(r.width / d).roundToInt()} × cao ${(r.height / d).roundToInt()} dp"
         val statusBar = statusBarHeight()
-        val overlaps = statusBar > 0 && currentRect().y < statusBar
+        val overlaps = statusBar > 0 && r.y < statusBar
         warn.text = "Vùng chồng lên thanh trạng thái: có thể không nhận chạm. Thử giữ; không được thì dời xuống dưới."
         warn.visibility = if (overlaps) View.VISIBLE else View.GONE
     }
@@ -258,6 +269,19 @@ private class ZoneEditorView(context: Context, private var shape: ZoneShape, pri
 
     fun setScreenRect(r: RectF) {
         rect.set(r)
+        keepInside()
+        invalidate()
+        onChange()
+    }
+
+    /** Xoay ngang ↔ dọc quanh tâm (đổi rộng và cao); hình tròn không đổi */
+    fun rotate() {
+        if (shape == ZoneShape.CIRCLE) return
+        val w = rect.height().coerceIn(minPx, maxW)
+        val h = rect.width().coerceIn(minPx, maxH)
+        val cx = rect.centerX()
+        val cy = rect.centerY()
+        rect.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
         keepInside()
         invalidate()
         onChange()

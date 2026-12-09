@@ -91,4 +91,46 @@ class ZoneGeometryTest {
         assertTrue(ZoneGeometry.contains(ZoneShape.PILL, 100, 50, 2f, 2f))
         assertTrue(ZoneGeometry.contains(ZoneShape.ROUNDED, 100, 50, 99f, 49f))
     }
+
+    // SC: CTS-UC02-SC6 (nhập số: cách mép phải 0, cách mép trên 100dp)
+    @Test
+    fun nhapSo_cachMepPhaiVaMepTren() {
+        val z = ZoneGeometry.moveTo(ZoneConfig.DEFAULT, fromRight = true, sideDp = 0, topDp = 100, screenWidth = 1080, screenHeight = 2400, density = 3f)
+        assertEquals(ZoneRect(1020, 300, 60, 360), ZoneGeometry.place(z, 1080, 2400, 3f))
+        assertEquals(ZoneOffsets(leftDp = 340, rightDp = 0, topDp = 100, bottomDp = 580), ZoneGeometry.offsets(z, 1080, 2400, 3f))
+    }
+
+    @Test
+    fun nhapSo_cachMepTrai_doRongLe_vanDungDiemAnh() {
+        val oval = ZoneConfig(ZoneShape.OVAL, 5000, 5000, widthDp = 100, heightDp = 60, alphaPercent = 30, holdSeconds = 3)
+        val z = ZoneGeometry.moveTo(oval, fromRight = false, sideDp = 10, topDp = 50, screenWidth = 1080, screenHeight = 2400, density = 3f)
+        assertEquals(ZoneRect(30, 150, 300, 180), ZoneGeometry.place(z, 1080, 2400, 3f))
+        assertEquals(ZoneOffsets(10, 250, 50, 690), ZoneGeometry.offsets(z, 1080, 2400, 3f))
+        // Rộng 21dp ra 63 điểm ảnh (lẻ): đặt lại vẫn đúng điểm ảnh vừa nhập
+        val odd = ZoneGeometry.moveTo(oval.copy(widthDp = 21), false, 7, 0, 1080, 2400, 3f)
+        assertEquals(21, ZoneGeometry.place(odd, 1080, 2400, 3f).x)
+        assertEquals(7, ZoneGeometry.offsets(odd, 1080, 2400, 3f).leftDp)
+    }
+
+    @Test
+    fun nhapSoQuaLon_vungSatMepDoiDien() {
+        val z = ZoneGeometry.moveTo(ZoneConfig.DEFAULT, fromRight = true, sideDp = 1000, topDp = 5000, screenWidth = 1080, screenHeight = 2400, density = 3f)
+        assertEquals(ZoneRect(0, 2040, 60, 360), ZoneGeometry.place(z, 1080, 2400, 3f))
+    }
+
+    // SC: CTS-UC02-SC7
+    @Test
+    fun xoayNgangDoc_doiRongCao_giuTam() {
+        val oval = ZoneConfig(ZoneShape.OVAL, 4000, 6000, widthDp = 100, heightDp = 60, alphaPercent = 30, holdSeconds = 3)
+        val r = oval.rotated()
+        assertEquals(60, r.widthDp)
+        assertEquals(100, r.heightDp)
+        assertEquals(oval.centerX, r.centerX)
+        assertEquals(oval.centerY, r.centerY)
+        val bar = ZoneConfig(ZoneShape.ROUNDED, 5000, 5000, widthDp = 20, heightDp = 500, alphaPercent = 30, holdSeconds = 3)
+        assertEquals(500, bar.rotated().widthDp)
+        assertEquals(bar, bar.rotated().rotated())
+        val circle = ZoneConfig(ZoneShape.CIRCLE, 5000, 5000, 40, 40, 30, 3)
+        assertEquals(circle, circle.rotated())
+    }
 }

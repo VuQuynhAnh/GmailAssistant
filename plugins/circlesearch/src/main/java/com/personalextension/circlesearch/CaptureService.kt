@@ -42,17 +42,13 @@ class CaptureService : Service() {
                 startForeground(CircleNotify.CAPTURE_ID, CircleNotify.capture(this))
             }
         } catch (e: Exception) {
-            // Dịch vụ đã hứa chạy nổi (startForegroundService) mà dừng trước khi chạy nổi là Android đóng cả app:
-            // chạy nổi loại ngắn (không cần quyền) rồi mới dừng, và báo đúng lý do Android từ chối (CTS-UC01/BR-5)
-            if (Build.VERSION.SDK_INT >= 34) {
-                try {
-                    startForeground(CircleNotify.CAPTURE_ID, CircleNotify.capture(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE)
-                } catch (_: Exception) {
-                }
-            }
+            // Khởi động bằng startService (không hứa chạy nổi) nên dừng ở đây không làm Android đóng app;
+            // báo đúng lý do Android từ chối (CTS-UC01/BR-5)
+            ConsentActivity.release()
             fail("Android không cho chụp màn hình: ${reason(e)}")
             return START_NOT_STICKY
         }
+        ConsentActivity.release()
         val code = intent?.getIntExtra(EXTRA_CODE, 0) ?: 0
         val data = intent?.let { resultData(it) }
         if (data == null || projection != null) {
@@ -217,8 +213,13 @@ class CaptureService : Service() {
         private const val EXTRA_DATA = "data"
         private const val SETTLE_MS = 350L
 
+        /**
+         * Gọi từ màn xin quyền khi nó còn ở tiền cảnh. Cố ý dùng startService chứ không startForegroundService:
+         * startForegroundService là hứa chạy nổi, Android từ chối chạy nổi loại chụp màn hình thì lời hứa hỏng và
+         * Android đóng cả app. Dịch vụ tự gọi startForeground ngay khi chạy.
+         */
         fun start(context: Context, resultCode: Int, data: Intent) {
-            context.startForegroundService(
+            context.startService(
                 Intent(context, CaptureService::class.java).putExtra(EXTRA_CODE, resultCode).putExtra(EXTRA_DATA, data),
             )
         }

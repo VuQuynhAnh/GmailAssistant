@@ -37,11 +37,15 @@ data class ZoneConfig(
         )
     }
 
+    /** Xoay ngang ↔ dọc quanh tâm: đổi chỗ rộng và cao (hình tròn không đổi) */
+    fun rotated(): ZoneConfig = copy(widthDp = heightDp, heightDp = widthDp).clamped()
+
     companion object {
         /** Toạ độ tâm tính theo phần vạn màn hình */
         const val SCALE = 10_000
         const val MIN_SIZE_DP = 12
-        const val MAX_WIDTH_DP = 400
+        // Rộng và cao cùng khoảng để xoay ngang ↔ dọc không mất cỡ
+        const val MAX_WIDTH_DP = 600
         const val MAX_HEIGHT_DP = 600
         const val MAX_ALPHA = 100
         const val MIN_HOLD = 2
@@ -59,6 +63,9 @@ data class ZoneConfig(
 /** Vị trí cửa sổ vùng kích hoạt, tính bằng điểm ảnh từ góc trên trái màn hình */
 data class ZoneRect(val x: Int, val y: Int, val width: Int, val height: Int)
 
+/** Khoảng cách (dp) từ cạnh vùng tới mép trái, phải, trên, dưới của màn hình */
+data class ZoneOffsets(val leftDp: Int, val rightDp: Int, val topDp: Int, val bottomDp: Int)
+
 object ZoneGeometry {
     /** Lề quanh lỗ camera để ngón tay chạm trúng dễ hơn */
     const val CAMERA_MARGIN_DP = 12
@@ -74,6 +81,35 @@ object ZoneGeometry {
         val cx = (screenWidth * c.centerX.toDouble() / ZoneConfig.SCALE).roundToInt()
         val cy = (screenHeight * c.centerY.toDouble() / ZoneConfig.SCALE).roundToInt()
         return ZoneRect((cx - w / 2).coerceIn(0, screenWidth - w), (cy - h / 2).coerceIn(0, screenHeight - h), w, h)
+    }
+
+    /** Vị trí vùng đang cài theo khoảng cách tới các mép màn hình, để hiện và nhập bằng số */
+    fun offsets(config: ZoneConfig, screenWidth: Int, screenHeight: Int, density: Float): ZoneOffsets {
+        val r = place(config, screenWidth, screenHeight, density)
+        return ZoneOffsets(
+            leftDp = (r.x / density).roundToInt(),
+            rightDp = ((screenWidth - r.x - r.width) / density).roundToInt(),
+            topDp = (r.y / density).roundToInt(),
+            bottomDp = ((screenHeight - r.y - r.height) / density).roundToInt(),
+        )
+    }
+
+    /**
+     * Đặt vùng theo số nhập tay: cách mép trái (hoặc mép phải khi [fromRight]) [sideDp], cách mép trên [topDp].
+     * Giữ hình và cỡ. Số quá lớn thì vùng nằm sát mép đối diện (không tràn khỏi màn hình).
+     */
+    fun moveTo(config: ZoneConfig, fromRight: Boolean, sideDp: Int, topDp: Int, screenWidth: Int, screenHeight: Int, density: Float): ZoneConfig {
+        val c = config.clamped()
+        val w = (c.widthDp * density).roundToInt().coerceIn(1, screenWidth)
+        val h = (c.heightDp * density).roundToInt().coerceIn(1, screenHeight)
+        val side = (sideDp.coerceAtLeast(0) * density).roundToInt()
+        val x = (if (fromRight) screenWidth - w - side else side).coerceIn(0, screenWidth - w)
+        val y = (topDp.coerceAtLeast(0) * density).roundToInt().coerceIn(0, screenHeight - h)
+        // Tâm tính đúng như place() (x = tâm - rộng/2) để đặt lại ra đúng điểm ảnh vừa nhập
+        return c.copy(
+            centerX = ((x + w / 2) * ZoneConfig.SCALE.toDouble() / screenWidth).roundToInt(),
+            centerY = ((y + h / 2) * ZoneConfig.SCALE.toDouble() / screenHeight).roundToInt(),
+        ).clamped()
     }
 
     /** Màn đặt vùng: khung người dùng vừa kéo (điểm ảnh) thành cài đặt; giữ hình, độ hiện, thời gian giữ của [base]. */
