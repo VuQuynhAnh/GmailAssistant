@@ -26,5 +26,7 @@ class AuthErrorTest {
         val m = AuthError.message(null)
         assertTrue(m.contains("huỷ"))
         assertTrue(m.contains("Google Cloud"))
+        // App còn ở Testing: Google từ chối tài khoản không nằm trong danh sách test users
+        assertTrue(m.contains("Test users"))
     }
 }

@@ -7,7 +7,8 @@ package app.gmailassistant
 object AuthError {
     private const val SETUP_HINT =
         "Kiểm trong Google Cloud: đã bật Gmail API; đã tạo OAuth client loại Android với package app.gmailassistant " +
-            "và đúng SHA-1 khoá ký (ở mục Bản mới nhất của README); màn đồng ý đã Publish (In production). Xem README Bước 3."
+            "và đúng SHA-1 khoá ký (ở mục Bản mới nhất của README); app còn ở Testing thì tài khoản phải có trong " +
+            "Audience → Test users. Xem README Bước 3."
 
     /** [statusCode] `null` khi màn Google đóng mà không trả kết quả nào. */
     fun message(statusCode: Int?): String = when (statusCode) {

@@ -63,8 +63,11 @@ Lần build đầu CI tự tạo khoá ký `release-key.p12` và commit vào rep
    - Support email: email của bạn
    - Audience: **External**
    - Contact email: email của bạn → đồng ý → **Create**
-4. Mục **Audience** → bấm **Publish app** để trạng thái thành **In production**.
-   Không để Testing: ở Testing quyền hết hạn sau 7 ngày, phải đăng nhập lại.
+4. Mục **Audience**:
+   - **Test users → Add users**: thêm mọi địa chỉ Gmail sẽ dùng trong app → **Save**. Ở trạng thái Testing, tài khoản không có trong danh sách này bị Google từ chối.
+   - (Tuỳ chọn) **Publish app** để thành **In production**, khi đó quyền không hết hạn.
+     Đã gặp (2026-12-09): nút Publish bị khoá với câu "must complete your configuration on the Branding page", dù Branding đã đủ các ô bắt buộc. Nhiều khả năng Google cần thêm trang chủ và chính sách bảo mật công khai.
+     Tạm thời để Testing: quyền hết hạn sau 7 ngày, app báo "Cần cấp lại quyền", bấm **Cấp lại** ở tab Tài khoản.
 5. Mục **Clients → Create client**:
    - Application type: **Android**
    - Package name: `app.gmailassistant`
@@ -99,7 +102,8 @@ Mở **Gmail Assistant**. Lần đầu app vào thẳng tab **Hướng dẫn**: 
 
 | Mã lỗi khi thêm tài khoản | Nghĩa | Xử lý |
 |---|---|---|
-| 10 | Google không nhận ra app | Bước 3: OAuth client Android đúng package `app.gmailassistant` và đúng SHA-1; đã bật Gmail API; đã Publish app |
+| 10 | Google không nhận ra app | Bước 3: OAuth client Android đúng package `app.gmailassistant` và đúng SHA-1; đã bật Gmail API |
+| Màn Google báo "access_denied" / đóng không kết quả | App đang ở Testing mà tài khoản chưa là test user | Audience → Test users → thêm địa chỉ đó |
 | 16 / 12501 | Đã huỷ ở màn Google | Thêm lại, bấm Cho phép |
 | 7 | Không có mạng | Kiểm kết nối |
 | HTTP 403 khi thêm | Gmail API chưa bật | Bật Gmail API trong project |

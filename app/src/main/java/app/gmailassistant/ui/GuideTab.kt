@@ -65,7 +65,8 @@ fun GuideTab(a: MainActivity, go: (Tab) -> Unit) {
             Text(
                 "• Tạo project, bật Gmail API\n" +
                     "• Google Auth Platform → Get started: tên app trung tính (vd Mail Notifier), Audience External\n" +
-                    "• Audience → Publish app (In production), để quyền không hết hạn sau 7 ngày\n" +
+                    "• Audience → Test users → Add users: thêm mọi Gmail sẽ dùng trong app\n" +
+                    "• (Tuỳ chọn) Audience → Publish app; nút bị khoá thì cứ để Testing, quyền hết hạn sau 7 ngày thì bấm Cấp lại\n" +
                     "• Clients → Create client → loại Android, dán 2 giá trị dưới",
                 style = MaterialTheme.typography.bodySmall,
             )
