@@ -28,6 +28,26 @@ class AdminBlockTest {
     }
 
     @Test
+    fun `bị chặn thì ngừng tự kiểm, chỉ lần người dùng bấm mới thử lại`() {
+        // SC: NTF-UC01-SC9
+        assertTrue(ResultText.skipBlocked(blocked = true, trigger = "alarm"))
+        assertTrue(ResultText.skipBlocked(blocked = true, trigger = "service"))
+        assertFalse(ResultText.skipBlocked(blocked = true, trigger = "manual"))
+        assertFalse(ResultText.skipBlocked(blocked = true, trigger = "widget"))
+        assertFalse(ResultText.skipBlocked(blocked = false, trigger = "alarm"))
+        assertTrue(ResultText.describe(ResultText.ADMIN_BLOCKED).contains("ngừng tự kiểm"))
+    }
+
+    @Test
+    fun `báo khi vừa bị chặn và mỗi lần người dùng thử lại vẫn bị chặn`() {
+        // SC: NTF-UC01-SC8, NTF-UC01-SC9
+        assertTrue(ResultText.notifyBlocked(wasBlocked = false, trigger = "alarm"))
+        assertTrue(ResultText.notifyBlocked(wasBlocked = true, trigger = "manual"))
+        assertTrue(ResultText.notifyBlocked(wasBlocked = true, trigger = "widget"))
+        assertFalse(ResultText.notifyBlocked(wasBlocked = true, trigger = "alarm"))
+    }
+
+    @Test
     fun `chú thích từng tài khoản chỉ có khi cần người dùng biết`() {
         val blocked = ResultText.accountNotice(ResultText.ADMIN_BLOCKED, reauth = false)
         assertTrue(blocked!!.contains("IT"))

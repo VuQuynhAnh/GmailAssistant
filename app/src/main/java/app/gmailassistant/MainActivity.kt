@@ -232,12 +232,25 @@ class MainActivity : ComponentActivity() {
                 prefs.setNeedsReauth(email, false)
                 // Lấy mốc ngay khi thêm: thư có trước lúc thêm tài khoản không được báo (NTF-UC01/BR-8)
                 if (prefs.historyId(email) == null) prefs.setHistoryId(email, profile.historyId)
+                // Cấp lại quyền và đọc được Gmail: hết bị IT chặn, tự kiểm lại như thường (NTF-UC01/BR-10)
+                if (prefs.adminBlocked(email)) {
+                    prefs.setAdminBlocked(email, false)
+                    Notifier.cancelAdminBlocked(this@MainActivity, email)
+                }
                 authError.value = null
                 say("Đã thêm $email")
                 StatusWidget.update(this@MainActivity)
             } catch (e: GmailApi.HttpError) {
-                authError.value = "$email: Gmail API lỗi HTTP ${e.code}. " +
-                    if (e.code == 403) "Gmail API chưa bật trong Google Cloud (README Bước 3)." else "Thử lại sau."
+                if (ResultText.httpResult(e.code, e.reason) == ResultText.ADMIN_BLOCKED) {
+                    // Người dùng chủ động thử lại mà vẫn bị chặn: báo lại; tài khoản đã theo dõi thì vẫn ngừng tự kiểm
+                    val prefs = Prefs(this@MainActivity)
+                    if (email in prefs.accounts) prefs.setAdminBlocked(email, true)
+                    Notifier.adminBlocked(this@MainActivity, email)
+                    authError.value = "$email: IT công ty đã chặn app đọc Gmail của tài khoản này, chỉ IT mở lại được."
+                } else {
+                    authError.value = "$email: Gmail API lỗi HTTP ${e.code}. " +
+                        if (e.code == 403) "Gmail API chưa bật trong Google Cloud (README Bước 3)." else "Thử lại sau."
+                }
             } catch (e: Exception) {
                 authError.value = "$email: lỗi ${e.javaClass.simpleName}"
             }

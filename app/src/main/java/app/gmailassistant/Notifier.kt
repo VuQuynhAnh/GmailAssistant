@@ -232,8 +232,8 @@ object Notifier {
             .setContentText(email)
             .setStyle(
                 Notification.BigTextStyle().bigText(
-                    "$email\nQuản trị viên Google Workspace không cho app đọc Gmail của tài khoản này. " +
-                        "Chỉ IT mở lại được; các tài khoản khác vẫn được kiểm.",
+                    "$email\nQuản trị viên Google Workspace không cho app đọc Gmail của tài khoản này, chỉ IT mở lại được. " +
+                        "App đã ngừng tự kiểm tài khoản này; bấm Kiểm ngay hoặc Cấp lại quyền trong app để thử lại.",
                 ),
             )
             .setContentIntent(openApp(context))

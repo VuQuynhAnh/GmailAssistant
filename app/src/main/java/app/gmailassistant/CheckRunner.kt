@@ -65,6 +65,11 @@ object CheckRunner {
                 outcomes.add(AccountOutcome(email, "skip_time"))
                 return@forEachIndexed
             }
+            if (ResultText.skipBlocked(prefs.adminBlocked(email), trigger)) {
+                results.add("$tag:admin_skip")
+                outcomes.add(AccountOutcome(email, ResultText.ADMIN_BLOCKED))
+                return@forEachIndexed
+            }
             val r = try {
                 checkAccount(context, api, prefs, seen, email)
             } catch (e: GmailApi.HttpError) {
@@ -76,7 +81,7 @@ object CheckRunner {
                 AccountResult("err_${e.javaClass.simpleName}")
             }
             results.add("$tag:${r.code}")
-            trackAdminBlock(context, prefs, email, r.code)
+            trackAdminBlock(context, prefs, email, r.code, trigger)
             outcomes.add(AccountOutcome(email, r.code, r.newCount, r.notified))
             newCount += r.newCount
             notified += r.notified
@@ -120,16 +125,14 @@ object CheckRunner {
     }
 
     /**
-     * Bị IT chặn: báo một lần bằng thông báo hệ thống, không báo lại mỗi lần kiểm. Lần kiểm sau thành công
-     * thì bỏ cờ và gỡ thông báo; lỗi khác (mạng…) không đủ để coi là hết bị chặn (NTF-UC01/BR-10).
+     * Bị IT chặn: đặt cờ (các lần tự kiểm sau bỏ qua tài khoản này) và báo bằng thông báo hệ thống. Lần thử lại
+     * thành công thì bỏ cờ và gỡ thông báo; lỗi khác (mạng…) không đủ để coi là hết bị chặn (NTF-UC01/BR-10).
      */
-    private fun trackAdminBlock(context: Context, prefs: Prefs, email: String, code: String) {
+    private fun trackAdminBlock(context: Context, prefs: Prefs, email: String, code: String, trigger: String) {
         val blocked = prefs.adminBlocked(email)
         if (code == ResultText.ADMIN_BLOCKED) {
-            if (!blocked) {
-                prefs.setAdminBlocked(email, true)
-                Notifier.adminBlocked(context, email)
-            }
+            prefs.setAdminBlocked(email, true)
+            if (ResultText.notifyBlocked(blocked, trigger)) Notifier.adminBlocked(context, email)
         } else if (blocked && !ResultText.isProblem(code)) {
             prefs.setAdminBlocked(email, false)
             Notifier.cancelAdminBlocked(context, email)

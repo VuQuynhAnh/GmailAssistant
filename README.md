@@ -106,6 +106,7 @@ Mở **Gmail Assistant**. Lần đầu app vào thẳng tab **Hướng dẫn**: 
 | 16 / 12501 | Đã huỷ ở màn Google | Thêm lại, bấm Cho phép |
 | 7 | Không có mạng | Kiểm kết nối |
 | HTTP 403 khi thêm | Gmail API chưa bật | Bật Gmail API trong project |
+| "Bị IT công ty chặn" (tài khoản công ty) | Quản trị viên Workspace chặn app đọc Gmail | Chỉ IT mở được. App báo một lần rồi ngừng tự kiểm tài khoản đó; bấm Kiểm ngay hoặc Cấp lại quyền để thử lại |
 
 ### Màn hình app
 
