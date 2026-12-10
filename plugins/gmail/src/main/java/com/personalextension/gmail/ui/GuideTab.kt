@@ -86,7 +86,9 @@ fun GuideTab(a: MainActivity, go: (Tab) -> Unit) {
 
         Step(4, "Giữ app chạy nền trên ColorOS", null) {
             Text(
-                "Trong cài đặt app → Dùng pin: cho chạy nền và tự khởi động. Rồi ở màn đa nhiệm, khoá thẻ Personal Extension.",
+                "Trong cài đặt app → Dùng pin: cho chạy nền và tự khởi động. Rồi ở màn đa nhiệm, khoá thẻ Personal Extension. " +
+                    "Lỡ vuốt app khỏi đa nhiệm thì app tự chạy lại sau vài giây; nhưng nếu máy coi đó là Buộc dừng thì " +
+                    "app chỉ chạy lại khi bạn mở nó, nên khoá thẻ là chắc nhất.",
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedButton(onClick = { a.openAppSettings() }) { Text("Mở cài đặt app") }

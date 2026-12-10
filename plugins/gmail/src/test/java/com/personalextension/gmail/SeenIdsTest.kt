@@ -37,6 +37,26 @@ class SeenIdsTest {
     }
 
     @Test
+    fun `nhiều tài khoản kiểm cùng lúc: mỗi thư chỉ được nhận báo một lần`() {
+        // Các tài khoản được kiểm song song và ghi chung một danh sách (NTF-UC01/BR-7, BR-9)
+        val seen = SeenIds(max = 100_000)
+        val accepted = java.util.concurrent.atomic.AtomicInteger()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
+        val tasks = (1..8).map {
+            java.util.concurrent.Callable {
+                for (i in 0 until 5_000) {
+                    if (seen.add("a|$i")) accepted.incrementAndGet()
+                    seen.serialize().length
+                }
+            }
+        }
+        pool.invokeAll(tasks).forEach { it.get() }
+        pool.shutdown()
+        assertEquals(5_000, accepted.get())
+        assertEquals(5_000, seen.size)
+    }
+
+    @Test
     fun `chuỗi rỗng hoặc null thành danh sách rỗng`() {
         assertEquals(0, SeenIds.parse(null).size)
         assertEquals(0, SeenIds.parse("").size)

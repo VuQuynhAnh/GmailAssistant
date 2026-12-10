@@ -73,12 +73,22 @@ class DayService : Service() {
             val intervalMs = prefs.dayMinutes * 60_000L
             val start = System.currentTimeMillis()
             // Báo thức dự phòng: service bị giết thì báo thức này bật lại service hoặc kiểm thay
-            AlarmScheduler.schedule(this, start + 2 * intervalMs + 60_000, "backup")
+            AlarmScheduler.schedule(this, start + SyncRules.backupDelayMs(intervalMs), "backup")
             CheckRunner.run(this, "service", start)
             delay((start + intervalMs - System.currentTimeMillis()).coerceAtLeast(1_000))
         }
         if (prefs.enabled) AlarmScheduler.scheduleNext(this)
         stopSelf()
+    }
+
+    /**
+     * Người dùng vuốt app khỏi đa nhiệm: ColorOS thường giết process theo, kể cả dịch vụ nền, nhưng báo thức vẫn còn
+     * (khác Buộc dừng). Hẹn báo thức vài giây để dịch vụ chạy lại ngay thay vì chờ báo thức dự phòng (NTF-UC01/BR-13).
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        RunLog.event(this, "task_removed")
+        if (Prefs(this).enabled) AlarmScheduler.scheduleIn(this, SyncRules.TASK_REMOVED_DELAY_MS, "task_removed")
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {

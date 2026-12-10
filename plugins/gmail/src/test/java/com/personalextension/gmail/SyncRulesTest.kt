@@ -76,6 +76,15 @@ class SyncRulesTest {
     }
 
     @Test
+    fun `dịch vụ nền bị giết thì chạy lại sau chu kỳ cộng 30 giây`() {
+        // SC: NTF-UC01-SC17
+        assertEquals(90_000L, SyncRules.backupDelayMs(60_000))
+        assertEquals(150_000L, SyncRules.backupDelayMs(120_000))
+        // Vuốt app khỏi đa nhiệm: chạy lại nhanh hơn hẳn báo thức dự phòng
+        assertTrue(SyncRules.TASK_REMOVED_DELAY_MS < SyncRules.backupDelayMs(60_000))
+    }
+
+    @Test
     fun `người dùng dừng app thì phải đặt lại chuỗi kiểm`() {
         // SC: NTF-UC01-SC15
         assertTrue(SyncRules.stoppedByUser(listOf(10)))

@@ -14,9 +14,12 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("enabled", false)
         set(v) = sp.edit().putBoolean("enabled", v).apply()
 
-    /** Chế độ đo của PoC: [MODE_ALARM] hoặc [MODE_DAY_SERVICE]. */
+    /**
+     * Cách chạy nền: [MODE_ALARM] (Ưu tiên tối ưu pin) hoặc [MODE_DAY_SERVICE] (Ưu tiên thông báo chính xác).
+     * Chưa chọn thì ưu tiên thông báo chính xác, vì ổn định quan trọng hơn pin (NTF-UC02/BR-10).
+     */
     var mode: String
-        get() = sp.getString("mode", MODE_ALARM) ?: MODE_ALARM
+        get() = sp.getString("mode", MODE_DAY_SERVICE) ?: MODE_DAY_SERVICE
         set(v) = sp.edit().putString("mode", v).apply()
 
     /**
@@ -27,9 +30,9 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("chat_opens_gmail", true)
         set(v) = sp.edit().putBoolean("chat_opens_gmail", v).apply()
 
-    /** Chu kỳ mục tiêu trong giờ thông báo, 1 hoặc 2 phút. */
+    /** Chu kỳ mục tiêu trong giờ thông báo, 1 hoặc 2 phút; chưa chọn thì 1 phút (NTF-UC01/BR-1). */
     var dayMinutes: Int
-        get() = sp.getInt("day_minutes", 2)
+        get() = sp.getInt("day_minutes", 1)
         set(v) = sp.edit().putInt("day_minutes", v).apply()
 
     /** Giờ thông báo, dùng chung cho mọi ngày (NTF-UC01/BR-1); chưa đặt thì mọi ngày 06:30–22:00. */
@@ -127,9 +130,14 @@ class Prefs(context: Context) {
 
     fun loadSeen(): SeenIds = SeenIds.parse(sp.getString("seen", null))
 
-    /** Ghi đồng bộ (commit) trước khi phát thông báo: app bị giết ngay sau đó cũng không báo lại (BR-7). */
+    /**
+     * Ghi đồng bộ (commit) trước khi phát thông báo: app bị giết ngay sau đó cũng không báo lại (BR-7).
+     * Khoá theo [seen]: các tài khoản kiểm cùng lúc thì bản ghi cũ hơn không được đè lên bản mới hơn.
+     */
     fun saveSeen(seen: SeenIds) {
-        sp.edit().putString("seen", seen.serialize()).commit()
+        synchronized(seen) {
+            sp.edit().putString("seen", seen.serialize()).commit()
+        }
     }
 
     companion object {

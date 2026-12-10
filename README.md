@@ -215,7 +215,9 @@ thứ cần tìm → chọn **Google Lens**, **Gemini** hoặc **Chia sẻ…** 
 ## Giờ thông báo (Gmail Assistant)
 
 - Một hay nhiều khung giờ, dùng chung cho mọi ngày (tab Tài khoản). Mặc định 06:30–22:00.
-- Trong khung: mục tiêu kiểm mỗi 1 hoặc 2 phút (chọn trong app).
+- Trong khung: mục tiêu kiểm mỗi 1 hoặc 2 phút (chọn trong app; mặc định 1 phút). Cách chạy nền mặc định **Ưu tiên thông báo chính xác**.
+- Mọi tài khoản được kiểm cùng lúc (Chat đọc tối đa 5 phòng cùng lúc): tài khoản mạng chậm không làm trễ tài khoản khác.
+- Lỡ vuốt app khỏi đa nhiệm: dịch vụ nền tự chạy lại sau khoảng 5 giây; bị hệ thống giết vì lý do khác thì chậm nhất 90 giây. Máy coi vuốt là Buộc dừng thì chỉ chạy lại khi mở app, nên khoá thẻ app trong đa nhiệm.
 - Ngoài khung: không kiểm, không báo. Đầu khung kế tiếp app kiểm ngay và báo gộp thư chưa đọc, chỉ kêu một lần.
 
 Đây là mục tiêu. Android/ColorOS quyết định giờ chạy thật; PoC đo xem thực tế giãn tới đâu.

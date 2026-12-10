@@ -46,8 +46,13 @@ class CheckReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 if (prefs.mode == Prefs.MODE_DAY_SERVICE) {
-                    // Service đang tự lặp: báo thức này chỉ là dự phòng khi service bị giết
-                    if (DayService.running) return@launch
+                    // Service đang tự lặp: báo thức này chỉ là dự phòng khi service bị giết. Đặt lại dự phòng, vì app chỉ
+                    // có một báo thức chờ: vừa vuốt app khỏi đa nhiệm mà process bị giết muộn hơn báo thức này thì
+                    // vẫn còn báo thức bật lại service (NTF-UC01/BR-13)
+                    if (DayService.running) {
+                        AlarmScheduler.scheduleIn(app, SyncRules.backupDelayMs(prefs.dayMinutes * 60_000L), "backup")
+                        return@launch
+                    }
                     try {
                         DayService.start(app)
                         RunLog.event(app, "service_launch", trigger)

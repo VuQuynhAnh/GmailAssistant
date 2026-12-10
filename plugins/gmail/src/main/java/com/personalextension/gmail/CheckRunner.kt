@@ -4,7 +4,12 @@ import android.content.Context
 import android.net.TrafficStats
 import android.os.Process
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.time.LocalDateTime
@@ -23,7 +28,10 @@ object CheckRunner {
             .build()
     }
 
-    /** Báo thức chỉ giữ máy thức một lúc; quá ngân sách này thì bỏ các tài khoản còn lại tới lần sau. */
+    /**
+     * Báo thức chỉ giữ máy thức một lúc: tài khoản nào phần Gmail đã quá ngân sách này thì bỏ phần Chat tới lần sau.
+     * Các tài khoản chạy cùng lúc nên ngân sách tính từ đầu lần kiểm cho mọi tài khoản.
+     */
     private const val TIME_BUDGET_MS = 40_000L
 
     /** [retryAfterMs]: Google bảo chờ bao lâu (header `Retry-After`) khi giới hạn tần suất (NTF-UC01/BR-12). */
@@ -38,6 +46,9 @@ object CheckRunner {
     /** Tối đa số phòng Chat đọc tin trong một lần kiểm, và số tin mỗi phòng: giữ lần kiểm ngắn. */
     private const val MAX_CHAT_SPACES = 15
     private const val MAX_CHAT_MESSAGES = 30
+
+    /** Số phòng Chat đọc cùng lúc trong một tài khoản: đủ nhanh mà không mở quá nhiều request một lúc. */
+    private const val CHAT_PARALLEL_SPACES = 5
 
     /** Lùi mốc Chat một chút để không sót tin khi đồng hồ máy lệch với Google; tin trùng đã có SeenIds chặn. */
     private const val CHAT_SKEW_MS = 2 * 60_000L
@@ -64,70 +75,20 @@ object CheckRunner {
         val api = GmailApi(http)
         val seen = prefs.loadSeen()
 
-        val results = mutableListOf<String>()
-        val outcomes = mutableListOf<AccountOutcome>()
-        var newCount = 0
-        var notified = 0
-        var maxLatency = -1L
-        prefs.accounts.forEachIndexed { i, email ->
-            val tag = "a${i + 1}"
-            if (System.currentTimeMillis() - start > TIME_BUDGET_MS) {
-                results.add("$tag:skip_time")
-                outcomes.add(AccountOutcome(email, "skip_time"))
-                return@forEachIndexed
-            }
-            if (ResultText.skipBlocked(prefs.adminBlocked(email), trigger)) {
-                results.add("$tag:admin_skip")
-                outcomes.add(AccountOutcome(email, ResultText.ADMIN_BLOCKED))
-                return@forEachIndexed
-            }
-            val gmailSource = prefs.gmailSource(email)
-            val r = if (SyncRules.skipBackoff(prefs.backoffUntil(gmailSource), System.currentTimeMillis(), trigger)) {
-                AccountResult(ResultText.BACKOFF)
-            } else {
-                try {
-                    checkAccount(context, api, prefs, seen, email)
-                } catch (e: GmailApi.HttpError) {
-                    AccountResult(ResultText.httpResult(e.code, e.reason), retryAfterMs = e.retryAfterMs)
-                } catch (e: java.io.IOException) {
-                    AccountResult(if (state.net == "none") "no_net" else "io_${e.javaClass.simpleName}")
-                } catch (e: Exception) {
-                    // Một tài khoản lỗi không làm dừng các tài khoản khác (NTF-UC01/BR-9)
-                    AccountResult("err_${e.javaClass.simpleName}")
-                }
-            }
-            results.add("$tag:${r.code}")
-            trackAdminBlock(context, prefs, email, r.code, trigger)
-            trackBackoff(prefs, gmailSource, r)
-
-            // Chat chỉ có ở tài khoản Workspace; lỗi Chat không ảnh hưởng phần Gmail (NTF-UC01/BR-9)
-            var chat = AccountResult("")
-            if (ChatFilter.isWorkspace(email)) {
-                val chatSource = prefs.chatSource(email)
-                chat = when {
-                    System.currentTimeMillis() - start > TIME_BUDGET_MS -> AccountResult("skip_time")
-                    ResultText.skipBlocked(prefs.chatBlocked(email), trigger) -> AccountResult(ResultText.CHAT_BLOCKED)
-                    SyncRules.skipBackoff(prefs.backoffUntil(chatSource), System.currentTimeMillis(), trigger) ->
-                        AccountResult(ResultText.BACKOFF)
-                    else -> try {
-                        checkChat(context, prefs, seen, email)
-                    } catch (e: GmailApi.HttpError) {
-                        AccountResult(ResultText.chatHttpResult(e.code, e.reason), retryAfterMs = e.retryAfterMs)
-                    } catch (e: java.io.IOException) {
-                        AccountResult(if (state.net == "none") "no_net" else "io_${e.javaClass.simpleName}")
-                    } catch (e: Exception) {
-                        AccountResult("err_${e.javaClass.simpleName}")
-                    }
-                }
-                results.add("${tag}c:${chat.code}")
-                trackChatBlock(context, prefs, email, chat.code, trigger)
-                trackBackoff(prefs, chatSource, chat)
-            }
-            outcomes.add(AccountOutcome(email, r.code, r.newCount, r.notified, chat.code, chat.notified))
-            newCount += r.newCount + chat.newCount
-            notified += r.notified + chat.notified
-            maxLatency = maxOf(maxLatency, r.maxLatencySec)
+        // Mọi tài khoản kiểm cùng lúc: tài khoản chậm (mạng chập chờn, nhiều phòng Chat) không làm trễ, cũng không
+        // làm các tài khoản sau bị bỏ lượt (NTF-UC01/BR-9). Kết quả vẫn gom theo thứ tự tài khoản cho nhật ký.
+        val runs = coroutineScope {
+            prefs.accounts.mapIndexed { i, email ->
+                async { checkOne(context, api, prefs, seen, state, email, "a${i + 1}", start, trigger) }
+            }.awaitAll()
         }
+        val results = runs.flatMap { it.results }
+        val outcomes = runs.map { it.outcome }
+        val newCount = runs.sumOf { it.newCount }
+        val notified = runs.sumOf { it.notified }
+        val maxLatency = runs.maxOfOrNull { it.maxLatencySec } ?: -1L
+        // Lưu lần cuối khi mọi tài khoản đã xong, phòng khi một tài khoản không tới bước lưu của nó
+        prefs.saveSeen(seen)
 
         val uid = Process.myUid()
         val last = prefs.lastRunAt
@@ -165,6 +126,82 @@ object CheckRunner {
         Notifier.cancelStale(context)
         StatusWidget.update(context)
         RunLog.pruneIfDue(context)
+    }
+
+    /** Kết quả kiểm một tài khoản (Gmail rồi Chat) trong một lần kiểm. */
+    private class AccountRun(
+        val results: List<String>,
+        val outcome: AccountOutcome,
+        val newCount: Int = 0,
+        val notified: Int = 0,
+        val maxLatencySec: Long = -1,
+    )
+
+    /** Kiểm một tài khoản: Gmail rồi Chat (nếu là Workspace); lỗi của tài khoản này không lan sang tài khoản khác. */
+    private suspend fun checkOne(
+        context: Context,
+        api: GmailApi,
+        prefs: Prefs,
+        seen: SeenIds,
+        state: DeviceState,
+        email: String,
+        tag: String,
+        start: Long,
+        trigger: String,
+    ): AccountRun {
+        if (ResultText.skipBlocked(prefs.adminBlocked(email), trigger)) {
+            return AccountRun(listOf("$tag:admin_skip"), AccountOutcome(email, ResultText.ADMIN_BLOCKED))
+        }
+        val results = mutableListOf<String>()
+        val gmailSource = prefs.gmailSource(email)
+        val r = if (SyncRules.skipBackoff(prefs.backoffUntil(gmailSource), System.currentTimeMillis(), trigger)) {
+            AccountResult(ResultText.BACKOFF)
+        } else {
+            try {
+                checkAccount(context, api, prefs, seen, email)
+            } catch (e: GmailApi.HttpError) {
+                AccountResult(ResultText.httpResult(e.code, e.reason), retryAfterMs = e.retryAfterMs)
+            } catch (e: java.io.IOException) {
+                AccountResult(if (state.net == "none") "no_net" else "io_${e.javaClass.simpleName}")
+            } catch (e: Exception) {
+                // Một tài khoản lỗi không làm dừng các tài khoản khác (NTF-UC01/BR-9)
+                AccountResult("err_${e.javaClass.simpleName}")
+            }
+        }
+        results.add("$tag:${r.code}")
+        trackAdminBlock(context, prefs, email, r.code, trigger)
+        trackBackoff(prefs, gmailSource, r)
+
+        // Chat chỉ có ở tài khoản Workspace; lỗi Chat không ảnh hưởng phần Gmail (NTF-UC01/BR-9)
+        var chat = AccountResult("")
+        if (ChatFilter.isWorkspace(email)) {
+            val chatSource = prefs.chatSource(email)
+            chat = when {
+                System.currentTimeMillis() - start > TIME_BUDGET_MS -> AccountResult("skip_time")
+                ResultText.skipBlocked(prefs.chatBlocked(email), trigger) -> AccountResult(ResultText.CHAT_BLOCKED)
+                SyncRules.skipBackoff(prefs.backoffUntil(chatSource), System.currentTimeMillis(), trigger) ->
+                    AccountResult(ResultText.BACKOFF)
+                else -> try {
+                    checkChat(context, prefs, seen, email)
+                } catch (e: GmailApi.HttpError) {
+                    AccountResult(ResultText.chatHttpResult(e.code, e.reason), retryAfterMs = e.retryAfterMs)
+                } catch (e: java.io.IOException) {
+                    AccountResult(if (state.net == "none") "no_net" else "io_${e.javaClass.simpleName}")
+                } catch (e: Exception) {
+                    AccountResult("err_${e.javaClass.simpleName}")
+                }
+            }
+            results.add("${tag}c:${chat.code}")
+            trackChatBlock(context, prefs, email, chat.code, trigger)
+            trackBackoff(prefs, chatSource, chat)
+        }
+        return AccountRun(
+            results,
+            AccountOutcome(email, r.code, r.newCount, r.notified, chat.code, chat.notified),
+            r.newCount + chat.newCount,
+            r.notified + chat.notified,
+            r.maxLatencySec,
+        )
     }
 
     /**
@@ -210,6 +247,38 @@ object CheckRunner {
     }
 
     /**
+     * Tin cần báo của một phòng Chat: lọc theo cài đặt thông báo, tắt tiếng, mốc đã đọc, bỏ tin đã báo (NTF-UC01/BR-4).
+     * Chưa ghi "đã báo": bên gọi ghi khi mọi phòng đã đọc xong. Không đọc được cài đặt hay mốc đã đọc thì vẫn xét tin,
+     * thà báo thừa còn hơn sót.
+     */
+    private fun chatSpace(
+        api: ChatApi,
+        token: String,
+        space: ChatApi.Space,
+        since: Long,
+        me: String?,
+        seen: SeenIds,
+        email: String,
+    ): List<Pair<ChatApi.Space, ChatApi.Message>> {
+        val setting = try {
+            api.setting(token, space.name)
+        } catch (e: GmailApi.HttpError) {
+            ChatApi.Setting(null, false)
+        }
+        if (setting.muted || (setting.level == ChatFilter.OFF && space.type != ChatFilter.DM)) return emptyList()
+        val readUpTo = try {
+            api.readUpTo(token, space.name)
+        } catch (e: GmailApi.HttpError) {
+            0L
+        }
+        val after = maxOf(since - CHAT_SKEW_MS, readUpTo)
+        return api.messages(token, space, after, MAX_CHAT_MESSAGES)
+            .filter { ChatFilter.shouldNotify(it.msg, setting.level, setting.muted, me, readUpTo) }
+            .filter { "$email|${it.msg.name}" !in seen }
+            .map { space to it }
+    }
+
+    /**
      * Tin Google Chat mới của một tài khoản Workspace (NTF-UC01/BR-4). Chỉ đọc tin ở phòng có hoạt động sau mốc;
      * mỗi phòng lọc theo cài đặt thông báo, tắt tiếng và mốc đã đọc của người dùng.
      */
@@ -239,39 +308,33 @@ object CheckRunner {
         if (!Notifier.channelOn(context, Notifier.CH_CHAT)) return AccountResult(ResultText.NOTIFY_OFF)
 
         val active = spaces.filter { it.lastActiveMs > since }.sortedByDescending { it.lastActiveMs }.take(MAX_CHAT_SPACES)
+        // Tên thành viên của chính mình (để nhận ra tin mình gửi, lời nhắc mình): tìm một lần rồi nhớ, trước khi đọc
+        // các phòng cùng lúc
         var me = prefs.chatMe(email)
-        val toNotify = mutableListOf<Pair<ChatApi.Space, ChatApi.Message>>()
-        var newCount = 0
         for (space in active) {
-            if (me == null) {
-                me = try {
-                    api.myName(token, space.name, email)
-                } catch (e: GmailApi.HttpError) {
-                    null
-                }
-                me?.let { prefs.setChatMe(email, it) }
-            }
-            // Không đọc được cài đặt hay mốc đã đọc của phòng thì vẫn xét tin, thà báo thừa còn hơn sót
-            val setting = try {
-                api.setting(token, space.name)
+            if (me != null) break
+            me = try {
+                api.myName(token, space.name, email)
             } catch (e: GmailApi.HttpError) {
-                ChatApi.Setting(null, false)
+                null
             }
-            if (setting.muted || (setting.level == ChatFilter.OFF && space.type != ChatFilter.DM)) continue
-            val readUpTo = try {
-                api.readUpTo(token, space.name)
-            } catch (e: GmailApi.HttpError) {
-                0L
-            }
-            val after = maxOf(since - CHAT_SKEW_MS, readUpTo)
-            for (m in api.messages(token, space, after, MAX_CHAT_MESSAGES)) {
-                if (!ChatFilter.shouldNotify(m.msg, setting.level, setting.muted, me, readUpTo)) continue
-                // Ghi "đã báo" trước rồi mới phát (NTF-UC01/BR-7)
-                if (!seen.add("$email|${m.msg.name}")) continue
-                newCount++
-                toNotify.add(space to m)
-            }
+            me?.let { prefs.setChatMe(email, it) }
         }
+        // Đọc các phòng cùng lúc (giới hạn số phòng một lúc): tài khoản nhiều phòng không bị quá ngân sách thời gian
+        // rồi dời phần Chat sang lần sau (NTF-UC01/BR-4). Kết quả giữ thứ tự phòng mới hoạt động trước.
+        val myName = me
+        val gate = Semaphore(CHAT_PARALLEL_SPACES)
+        val found = coroutineScope {
+            active.map { space ->
+                async {
+                    gate.withPermit { chatSpace(api, token, space, since, myName, seen, email) }
+                }
+            }.awaitAll().flatten()
+        }
+        // Ghi "đã báo" khi mọi phòng đã đọc được, ngay trước khi phát: một phòng lỗi thì cả lần này không ghi gì, lần
+        // sau đọc lại đủ (NTF-UC01/BR-7)
+        val toNotify = found.filter { (_, m) -> seen.add("$email|${m.msg.name}") }
+        val newCount = toNotify.size
         prefs.saveSeen(seen)
         prefs.setChatSince(email, checkStart)
         val notified = Notifier.chats(context, email, toNotify)
@@ -318,7 +381,7 @@ object CheckRunner {
         }
 
         var maxLatency = -1L
-        val toNotify = mutableListOf<GmailApi.Meta>()
+        val candidates = mutableListOf<GmailApi.Meta>()
         val fresh = history.messageIds.filter { "$email|$it" !in seen }
         // Quá nhiều thư một lần (vd sau khi mất mạng lâu): báo từng thư cho các thư mới nhất, phần còn lại báo chung
         // một thông báo, vì mốc vẫn dời qua chúng (NTF-UC01/BR-11)
@@ -331,11 +394,12 @@ object CheckRunner {
                 throw e
             }
             if (!MailFilter.shouldNotify(meta.labelIds)) continue
-            val key = "$email|$id"
-            // Ghi "đã báo" trước rồi mới phát: app bị giết giữa chừng thì thà sót một thông báo còn hơn báo lặp (BR-7)
-            if (!seen.add(key)) continue
-            toNotify.add(meta)
+            candidates.add(meta)
         }
+        // Ghi "đã báo" khi đã đọc được metadata của mọi thư, ngay trước khi phát: app bị giết giữa chừng thì thà sót
+        // một thông báo còn hơn báo lặp; một thư lỗi giữa chừng thì cả lần này không ghi gì, mốc không dời, lần sau
+        // đọc lại đủ (BR-7)
+        val toNotify = candidates.filter { seen.add("$email|${it.id}") }
         prefs.saveSeen(seen)
         // Nhiều thư một lúc (vd thư đến trong giờ nghỉ) thì báo gộp, chỉ kêu một lần (NTF-UC01/BR-1)
         val notified = Notifier.mails(context, email, toNotify)

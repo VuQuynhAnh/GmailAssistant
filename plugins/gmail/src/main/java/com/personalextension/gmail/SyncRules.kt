@@ -51,6 +51,19 @@ object SyncRules {
         return if (since > STALE_MS) since / 60_000 else null
     }
 
+    /**
+     * Báo thức dự phòng của dịch vụ nền: dịch vụ bị giết (ColorOS dọn, người dùng vuốt app khỏi đa nhiệm) thì chạy
+     * lại sau một chu kỳ cộng 30 giây. Vòng lặp đặt lại báo thức này mỗi lượt nên lúc dịch vụ khoẻ nó không kêu
+     * (NTF-UC01/BR-13).
+     */
+    fun backupDelayMs(intervalMs: Long): Long = intervalMs + 30_000
+
+    /**
+     * Người dùng vuốt app khỏi đa nhiệm: báo thức sau ngần này bật lại dịch vụ nếu process bị giết theo; dịch vụ còn
+     * sống thì báo thức thấy đang chạy và bỏ qua (NTF-UC01/BR-13).
+     */
+    const val TASK_REMOVED_DELAY_MS = 5_000L
+
     // Mã lý do của ApplicationExitInfo (Android 11+): REASON_USER_REQUESTED, REASON_USER_STOPPED
     private const val REASON_USER_REQUESTED = 10
     private const val REASON_USER_STOPPED = 11
