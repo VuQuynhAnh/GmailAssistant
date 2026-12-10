@@ -85,6 +85,24 @@ class SyncRulesTest {
     }
 
     @Test
+    fun `dịch vụ nền còn mà quá chu kỳ cộng 30 giây không kiểm thì báo thức dự phòng kiểm thay`() {
+        // SC: NTF-UC01-SC21
+        val minute = 60_000L
+        val last = 10_000_000L
+        // Vòng lặp đứng: treo ở một bước kiểm, hoặc hệ thống cho CPU ngủ dù dịch vụ giữ máy thức
+        assertTrue(SyncRules.serviceStalled(last, last + 91_000, minute))
+        assertTrue(SyncRules.serviceStalled(last, last + 30 * minute, minute))
+        // Vừa kiểm trong chu kỳ: dịch vụ khoẻ, báo thức chỉ đặt lại dự phòng
+        assertFalse(SyncRules.serviceStalled(last, last + 60_000, minute))
+        assertFalse(SyncRules.serviceStalled(last, last + 90_000, minute))
+        // Chu kỳ 2 phút thì ngưỡng là 150 giây
+        assertFalse(SyncRules.serviceStalled(last, last + 120_000, 2 * minute))
+        assertTrue(SyncRules.serviceStalled(last, last + 151_000, 2 * minute))
+        // Chưa kiểm lần nào mà dự phòng đã kêu: cũng là đứng
+        assertTrue(SyncRules.serviceStalled(0, last, minute))
+    }
+
+    @Test
     fun `người dùng dừng app thì phải đặt lại chuỗi kiểm`() {
         // SC: NTF-UC01-SC15
         assertTrue(SyncRules.stoppedByUser(listOf(10)))

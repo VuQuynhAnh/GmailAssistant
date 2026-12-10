@@ -86,6 +86,15 @@ object ResultText {
     /** Đang giãn lần tự kiểm vì Google vừa giới hạn tần suất hoặc lỗi máy chủ (NTF-UC01/BR-12). */
     const val BACKOFF = "backoff"
 
+    /**
+     * Google Play services quá lâu không trả quyền (không phải từ chối): lần kiểm sau tự thử lại, không bắt người
+     * dùng cấp lại quyền (NTF-UC01/BR-13).
+     */
+    const val AUTH_TIMEOUT = "auth_timeout"
+
+    /** Kiểm một tài khoản quá lâu chưa xong nên bỏ ở lần này, để các lần kiểm sau không bị chặn (NTF-UC01/BR-13). */
+    const val TIMEOUT = "timeout"
+
     /** Lý do Google trả kèm 403 khi vượt hạn mức tần suất: xử lý như 429. */
     private val RATE_LIMIT_REASONS = setOf("rateLimitExceeded", "userRateLimitExceeded")
 
@@ -152,14 +161,16 @@ object ResultText {
         code == CHAT_NO_APP -> "Chat API trả 404: chưa cấu hình Chat app trong Google Cloud (README, Bước 3)."
         code == CHAT_API_OFF -> "Chưa bật Google Chat API trong project Google Cloud (README, Bước 3)."
         code == "http_401" -> "Quyền tạm hết hiệu lực; lần kiểm sau app tự xin lại. Vẫn lỗi thì bấm Cấp lại quyền."
-        code != null && code.startsWith("auth_") -> "Google Play services không trả quyền. Thử Cấp lại quyền."
+        code != null && code != AUTH_TIMEOUT && code.startsWith("auth_") ->
+            "Google Play services không trả quyền. Thử Cấp lại quyền."
         else -> null
     }
 
     fun isProblem(code: String): Boolean = code !in NORMAL
 
     /** Lỗi chỉ hết khi người dùng cấp (lại) quyền: quyền hết hạn, Play services không trả quyền, chưa cấp quyền Chat. */
-    private fun needsGrant(code: String): Boolean = code == CHAT_GRANT || code == "http_401" || code.startsWith("auth_")
+    private fun needsGrant(code: String): Boolean =
+        code == CHAT_GRANT || code == "http_401" || (code != AUTH_TIMEOUT && code.startsWith("auth_"))
 
     private fun statusOf(code: String): AccountStatus = when {
         !isProblem(code) -> AccountStatus.OK
@@ -216,6 +227,8 @@ object ResultText {
         code == CHAT_API_OFF -> "Cần bật Google Chat API"
         code == NOTIFY_OFF -> "Thông báo đang tắt · chờ tới khi cho phép"
         code == BACKOFF -> "Google giới hạn hoặc đang lỗi · tạm giãn lần kiểm"
+        code == AUTH_TIMEOUT -> "Google Play services chậm trả quyền · thử lại lần sau"
+        code == TIMEOUT -> "Quá lâu chưa xong · thử lại lần sau"
         code.startsWith("auth_") -> "Không lấy được quyền (${code.removePrefix("auth_")})"
         code == "http_401" -> "Quyền hết hạn (401)"
         code == "http_403" -> "Bị từ chối (403): Gmail API chưa bật hoặc bị chặn"

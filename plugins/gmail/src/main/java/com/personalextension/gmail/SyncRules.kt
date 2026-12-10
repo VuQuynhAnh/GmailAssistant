@@ -59,6 +59,14 @@ object SyncRules {
     fun backupDelayMs(intervalMs: Long): Long = intervalMs + 30_000
 
     /**
+     * Báo thức dự phòng kêu mà dịch vụ nền vẫn còn: quá một chu kỳ cộng 30 giây chưa có lần kiểm nào nghĩa là vòng
+     * lặp của dịch vụ đã đứng (một bước kiểm treo, hoặc hệ thống cho CPU ngủ dù dịch vụ giữ máy thức), nên báo thức
+     * phải kiểm thay. Dịch vụ còn sống không có nghĩa là còn kiểm (NTF-UC01/BR-13).
+     */
+    fun serviceStalled(lastRunAt: Long, nowMs: Long, intervalMs: Long): Boolean =
+        nowMs - lastRunAt > backupDelayMs(intervalMs)
+
+    /**
      * Người dùng vuốt app khỏi đa nhiệm: báo thức sau ngần này bật lại dịch vụ nếu process bị giết theo; dịch vụ còn
      * sống thì báo thức thấy đang chạy và bỏ qua (NTF-UC01/BR-13).
      */

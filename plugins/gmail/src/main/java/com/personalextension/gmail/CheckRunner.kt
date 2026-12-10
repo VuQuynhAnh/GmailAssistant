@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
@@ -33,6 +34,13 @@ object CheckRunner {
      * Các tài khoản chạy cùng lúc nên ngân sách tính từ đầu lần kiểm cho mọi tài khoản.
      */
     private const val TIME_BUDGET_MS = 40_000L
+
+    /**
+     * Lưới cuối cho cả phần kiểm một tài khoản: bước nào treo thì bỏ tài khoản đó ở lần này để khoá được nhả và các lần
+     * kiểm sau vẫn chạy (NTF-UC01/BR-13). Chỉ cắt được ở chỗ chờ (lấy token, chờ các phòng Chat); gọi Google đã có giới
+     * hạn riêng. Đoạn ghi "đã báo", phát thông báo, dời mốc không có chỗ chờ nên không bị cắt giữa chừng (BR-7).
+     */
+    private const val ACCOUNT_TIMEOUT_MS = 60_000L
 
     /** [retryAfterMs]: Google bảo chờ bao lâu (header `Retry-After`) khi giới hạn tần suất (NTF-UC01/BR-12). */
     private data class AccountResult(
@@ -79,7 +87,12 @@ object CheckRunner {
         // làm các tài khoản sau bị bỏ lượt (NTF-UC01/BR-9). Kết quả vẫn gom theo thứ tự tài khoản cho nhật ký.
         val runs = coroutineScope {
             prefs.accounts.mapIndexed { i, email ->
-                async { checkOne(context, api, prefs, seen, state, email, "a${i + 1}", start, trigger) }
+                val tag = "a${i + 1}"
+                async {
+                    withTimeoutOrNull(ACCOUNT_TIMEOUT_MS) {
+                        checkOne(context, api, prefs, seen, state, email, tag, start, trigger)
+                    } ?: AccountRun(listOf("$tag:${ResultText.TIMEOUT}"), AccountOutcome(email, ResultText.TIMEOUT))
+                }
             }.awaitAll()
         }
         val results = runs.flatMap { it.results }

@@ -11,6 +11,7 @@ import com.google.android.gms.common.api.Scope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Lấy quyền đọc Gmail qua Google Play services (AuthorizationClient), gắn với tài khoản Google đã có trên máy.
@@ -49,11 +50,21 @@ object GoogleAuth {
     suspend fun authorize(context: Context, email: String, scopes: List<String> = GMAIL): AuthorizationResult =
         Identity.getAuthorizationClient(context).authorize(request(email, scopes)).await()
 
-    /** Lấy token không mở giao diện; dùng được từ nền khi người dùng đã đồng ý trước đó. */
+    /**
+     * Play services có lúc không trả lời (hay gặp khi máy hạn chế Play services chạy nền): quá ngần này thì bỏ lần lấy
+     * token, để lần kiểm không treo mãi và chặn mọi lần kiểm sau (NTF-UC01/BR-13).
+     */
+    private const val TOKEN_TIMEOUT_MS = 15_000L
+
+    /**
+     * Lấy token không mở giao diện; dùng được từ nền khi người dùng đã đồng ý trước đó. Play services quá
+     * [TOKEN_TIMEOUT_MS] không trả lời thì `Failed("timeout")` (mã kết quả [ResultText.AUTH_TIMEOUT]).
+     */
     suspend fun silentToken(context: Context, email: String, scopes: List<String> = GMAIL): Token = try {
-        val result = authorize(context, email, scopes)
-        val token = result.accessToken
+        val result = withTimeoutOrNull(TOKEN_TIMEOUT_MS) { authorize(context, email, scopes) }
+        val token = result?.accessToken
         when {
+            result == null -> Token.Failed("timeout")
             result.hasResolution() -> Token.NeedsUi(result.pendingIntent)
             token != null -> Token.Ok(token)
             else -> Token.Failed("no_token")

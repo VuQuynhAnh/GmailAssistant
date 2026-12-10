@@ -50,7 +50,13 @@ class CheckReceiver : BroadcastReceiver() {
                     // có một báo thức chờ: vừa vuốt app khỏi đa nhiệm mà process bị giết muộn hơn báo thức này thì
                     // vẫn còn báo thức bật lại service (NTF-UC01/BR-13)
                     if (DayService.running) {
-                        AlarmScheduler.scheduleIn(app, SyncRules.backupDelayMs(prefs.dayMinutes * 60_000L), "backup")
+                        val intervalMs = prefs.dayMinutes * 60_000L
+                        AlarmScheduler.scheduleIn(app, SyncRules.backupDelayMs(intervalMs), "backup")
+                        if (!SyncRules.serviceStalled(prefs.lastRunAt, System.currentTimeMillis(), intervalMs)) return@launch
+                        // Dịch vụ còn nhưng vòng lặp đã đứng: kiểm thay ngay trong báo thức này thay vì chỉ hẹn lại, nếu
+                        // không thì thư không tới cho tới khi người dùng mở app (NTF-UC01/BR-13)
+                        RunLog.event(app, "service_stalled", trigger)
+                        CheckRunner.run(app, trigger, scheduledAt)
                         return@launch
                     }
                     try {

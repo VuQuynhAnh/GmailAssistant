@@ -76,6 +76,21 @@ class RunSummaryTest {
     }
 
     @Test
+    fun `một bước kiểm quá lâu là lỗi thoáng qua, không bắt cấp lại quyền`() {
+        // SC: NTF-UC01-SC21
+        listOf(ResultText.AUTH_TIMEOUT, ResultText.TIMEOUT).forEach {
+            assertTrue(it, ResultText.isProblem(it))
+            // Lần kiểm sau tự thử lại: không hiện chú thích, chấm đỏ như lỗi mạng chứ không vàng "cần cấp quyền"
+            assertNull(it, ResultText.accountNotice(it, reauth = false))
+            assertEquals(it, AccountStatus.NOT_CONNECTED, ResultText.accountStatus(AccountOutcome("a", it), reauth = false))
+        }
+        assertEquals("Google Play services chậm trả quyền · thử lại lần sau", ResultText.describe(ResultText.AUTH_TIMEOUT))
+        assertEquals("Quá lâu chưa xong · thử lại lần sau", ResultText.describe(ResultText.TIMEOUT))
+        // Play services từ chối hẳn (không phải chậm) thì vẫn nhắc cấp lại quyền
+        assertEquals(AccountStatus.NEEDS_GRANT, ResultText.accountStatus(AccountOutcome("a", "auth_no_token"), reauth = false))
+    }
+
+    @Test
     fun `chấm trạng thái gộp Gmail và Chat, lấy bên xấu hơn`() {
         // SC: NTF-UC02-SC5
         assertEquals(AccountStatus.OK, ResultText.accountStatus(AccountOutcome("a", "ok"), reauth = false))
