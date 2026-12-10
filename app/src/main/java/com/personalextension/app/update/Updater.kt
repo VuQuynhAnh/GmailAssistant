@@ -3,13 +3,16 @@ package com.personalextension.app.update
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.os.Build
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
@@ -22,7 +25,18 @@ object Updater {
     const val RELEASE_REPO = "VuQuynhAnh/PersonalExtension"
     private const val APK_NAME = "personalextension.apk"
 
-    data class Release(val tag: String, val title: String, val notes: String, val assetUrl: String, val size: Long)
+    /** [sha256]: mã băm GitHub ghi cho tệp APK (`digest` của asset), `null` khi GitHub không ghi. */
+    data class Release(
+        val tag: String,
+        val title: String,
+        val notes: String,
+        val assetUrl: String,
+        val size: Long,
+        val sha256: String? = null,
+    )
+
+    /** Tệp tải về không qua được bước kiểm trước khi cài (APP-UC01/BR-6); [message] là lời báo cho người dùng. */
+    class RejectedApk(message: String) : Exception(message)
 
     class GithubError(val code: Int) : Exception("HTTP $code")
 
@@ -61,12 +75,14 @@ object Updater {
             val assets = json.optJSONArray("assets")
             var url: String? = null
             var size = 0L
+            var sha256: String? = null
             if (assets != null) {
                 for (i in 0 until assets.length()) {
                     val a = assets.getJSONObject(i)
                     if (a.optString("name") == APK_NAME) {
                         url = a.optString("browser_download_url")
                         size = a.optLong("size")
+                        sha256 = UpdateVersion.sha256FromDigest(a.optString("digest", ""))
                     }
                 }
             }
@@ -76,13 +92,18 @@ object Updater {
                 notes = json.optString("body"),
                 assetUrl = url ?: throw IllegalStateException("no_apk"),
                 size = size,
+                sha256 = sha256,
             )
         }
     }
 
-    /** Tải APK vào bộ nhớ đệm riêng của app (link công khai, GitHub tự chuyển hướng sang máy chủ lưu file). */
+    /**
+     * Tải APK vào bộ nhớ đệm riêng của app (link công khai, GitHub tự chuyển hướng sang máy chủ lưu file), băm SHA-256
+     * trong lúc tải rồi kiểm trước khi trả về (APP-UC01/BR-6): không qua thì xoá tệp và ném [RejectedApk].
+     */
     fun download(context: Context, release: Release, onProgress: (Int) -> Unit): File {
         val file = File(context.cacheDir, "update.apk")
+        val digest = MessageDigest.getInstance("SHA-256")
         http.newCall(request(release.assetUrl, "application/octet-stream")).execute().use { res ->
             if (!res.isSuccessful) throw GithubError(res.code)
             val body = res.body ?: throw IllegalStateException("empty")
@@ -96,6 +117,7 @@ object Updater {
                         val n = input.read(buf)
                         if (n < 0) break
                         out.write(buf, 0, n)
+                        digest.update(buf, 0, n)
                         done += n
                         if (total > 0) {
                             val p = (done * 100 / total).toInt()
@@ -108,8 +130,50 @@ object Updater {
                 }
             }
         }
+        val reason = verify(context, file, release, digest.digest().toHex())
+        if (reason != null) {
+            file.delete()
+            throw RejectedApk(reason)
+        }
         return file
     }
+
+    /** Đọc package, số bản, chứng chỉ ký của tệp vừa tải và của bản đang cài rồi so (APP-UC01/BR-6). */
+    private fun verify(context: Context, apk: File, release: Release, sha256: String): String? {
+        val pm = context.packageManager
+        @Suppress("DEPRECATION")
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        val archive = pm.getPackageArchiveInfo(apk.path, flags)
+        val installed = pm.getPackageInfo(context.packageName, flags)
+        val downloaded = UpdateVersion.Downloaded(
+            packageName = archive?.packageName,
+            versionCode = archive?.let { versionCode(it) },
+            certs = certs(archive),
+            size = apk.length(),
+            sha256 = sha256,
+        )
+        return UpdateVersion.rejectReason(
+            downloaded, context.packageName, versionCode(installed), certs(installed), release.size, release.sha256,
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun versionCode(info: PackageInfo): Long =
+        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+
+    /** Mã băm SHA-256 các chứng chỉ ký; máy không đọc được (vài bản Android với tệp chưa cài) → rỗng. */
+    @Suppress("DEPRECATION")
+    private fun certs(info: PackageInfo?): Set<String> {
+        val signatures = when {
+            info == null -> null
+            Build.VERSION.SDK_INT >= 28 -> info.signingInfo?.apkContentsSigners
+            else -> info.signatures
+        } ?: return emptySet()
+        val sha = MessageDigest.getInstance("SHA-256")
+        return signatures.map { sha.digest(it.toByteArray()).toHex() }.toSet()
+    }
+
+    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 
     /** Giao APK cho trình cài đặt của Android; kết quả về [InstallReceiver]. */
     fun install(context: Context, apk: File) {

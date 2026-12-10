@@ -163,6 +163,8 @@ class MainActivity : ComponentActivity() {
                 update.value = UpdateUi.Installing
             } catch (e: Updater.GithubError) {
                 update.value = UpdateUi.Error(UpdateVersion.errorMessage(e.code))
+            } catch (e: Updater.RejectedApk) {
+                update.value = UpdateUi.Error(e.message ?: "Tệp tải về không hợp lệ. Đã huỷ cài.")
             } catch (e: Exception) {
                 update.value = UpdateUi.Error("Không tải hoặc cài được: ${e.javaClass.simpleName}")
             }

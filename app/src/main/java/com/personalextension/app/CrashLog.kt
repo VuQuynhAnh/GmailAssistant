@@ -34,9 +34,18 @@ object CrashLog {
         }
     }
 
-    /** Nội dung lưu: dòng đầu là giờ, phiên bản, luồng; sau là stack trace, cắt bớt cho vừa [MAX_CHARS]. */
+    private val EMAIL = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
+    private val TOKEN = Regex("ya29\\.[A-Za-z0-9._-]+|Bearer\\s+\\S+")
+
+    /**
+     * Che địa chỉ email và chuỗi giống access token Google trong lời lỗi (APP-UC02/BR-3): người dùng chép bản ghi gửi
+     * đi, mà lời lỗi của thư viện có thể kèm dữ liệu đó. Vị trí lỗi trong code giữ nguyên.
+     */
+    fun redact(text: String): String = TOKEN.replace(EMAIL.replace(text, "<email>"), "<token>")
+
+    /** Nội dung lưu: dòng đầu là giờ, phiên bản, luồng; sau là stack trace đã che dữ liệu riêng, cắt cho vừa [MAX_CHARS]. */
     fun format(time: String, version: String, thread: String, stackTrace: String): String {
-        val text = "$time · bản $version · luồng $thread\n$stackTrace"
+        val text = "$time · bản $version · luồng $thread\n${redact(stackTrace)}"
         return if (text.length <= MAX_CHARS) text else text.take(MAX_CHARS) + "\n…(đã cắt bớt)"
     }
 

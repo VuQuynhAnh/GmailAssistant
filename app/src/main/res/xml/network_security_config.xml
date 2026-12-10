@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chỉ HTTPS, chỉ tin chứng chỉ gốc của hệ thống: chứng chỉ do người dùng hay app khác cài thêm (cách nghe lén phổ
+     biến) không được dùng để giải mã kết nối tới Google, GitHub. Android 9+ mặc định đã vậy; ghi rõ để không bị mở ra. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
