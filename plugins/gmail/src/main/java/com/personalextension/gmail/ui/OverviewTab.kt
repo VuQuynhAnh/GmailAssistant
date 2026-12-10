@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.personalextension.gmail.AccountOutcome
 import com.personalextension.gmail.AlarmScheduler
 import com.personalextension.gmail.ChatFilter
 import com.personalextension.gmail.MainActivity
@@ -39,8 +42,8 @@ import java.time.ZoneId
 private class Warning(val text: String, val action: () -> Unit)
 
 /**
- * Tổng quan: bật/tắt, giờ thông báo, việc cần xử lý, lần kiểm gần nhất (NTF-UC02/BR-1, BR-2).
- * Cập nhật app nằm ở màn Cài đặt của Personal Extension (APP-UC01).
+ * Tổng quan (trang chủ): bật/tắt, việc cần xử lý, tài khoản (danh sách, thêm, chi tiết, xoá), lần kiểm gần nhất
+ * (NTF-UC02/BR-1, BR-2, BR-9). Thiết lập nằm ở tab Thiết lập; cập nhật app ở màn Cài đặt của Personal Extension (APP-UC01).
  */
 @Composable
 fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
@@ -52,21 +55,23 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
     val summary = prefs.lastSummary
     val next = StatusWidget.nextCheckAt(prefs)
     val now = System.currentTimeMillis()
-    // Trạng thái từng tài khoản theo lần kiểm gần nhất, cùng cách tính với tab Tài khoản (NTF-UC02/BR-9)
+    // Trạng thái từng tài khoản theo lần kiểm gần nhất (NTF-UC02/BR-9)
     val rows = accounts.map { email -> Triple(email, prefs.needsReauth(email), summary?.outcomeOf(email)) }
+    val error = a.authError.value
     var opened by remember { mutableStateOf<String?>(null) }
+    var confirmRemove by remember { mutableStateOf<String?>(null) }
     val checking = a.checking.value
     val statusLine = if (enabled) schedule.statusText(LocalDateTime.now()) else "Bật để app tự kiểm thư"
     val modeText = modeLabel(prefs.mode) +
         " · trong giờ kiểm mỗi ${prefs.dayMinutes} phút"
 
-    // Chỉ các thiếu sót làm app không báo được thư (BR-2)
+    // Chỉ các thiếu sót làm app không báo được thư (BR-2). Việc của một tài khoản thì mở thẳng popup của tài khoản đó
     val warnings = mutableListOf<Warning>()
-    if (accounts.isEmpty()) warnings.add(Warning("Chưa có tài khoản nào") { go(Tab.GUIDE) })
-    accounts.filter { prefs.needsReauth(it) }.forEach { warnings.add(Warning("$it cần cấp lại quyền") { go(Tab.ACCOUNTS) }) }
-    accounts.filter { prefs.adminBlocked(it) }.forEach { warnings.add(Warning("$it bị IT công ty chặn, đã ngừng tự kiểm") { go(Tab.ACCOUNTS) }) }
-    accounts.filter { prefs.chatBlocked(it) }.forEach { warnings.add(Warning("Chat của $it bị chặn, đã ngừng tự kiểm Chat") { go(Tab.ACCOUNTS) }) }
-    if (schedule.isEmpty) warnings.add(Warning("Chưa đặt giờ thông báo nào") { go(Tab.ACCOUNTS) })
+    if (accounts.isEmpty()) warnings.add(Warning("Chưa có tài khoản nào") { a.addAccount() })
+    accounts.filter { prefs.needsReauth(it) }.forEach { warnings.add(Warning("$it cần cấp lại quyền") { opened = it }) }
+    accounts.filter { prefs.adminBlocked(it) }.forEach { warnings.add(Warning("$it bị IT công ty chặn, đã ngừng tự kiểm") { opened = it }) }
+    accounts.filter { prefs.chatBlocked(it) }.forEach { warnings.add(Warning("Chat của $it bị chặn, đã ngừng tự kiểm Chat") { opened = it }) }
+    if (schedule.isEmpty) warnings.add(Warning("Chưa đặt giờ thông báo nào") { go(Tab.SETTINGS) })
     val canPost = Notifier.canPost(a)
     // Kênh bị tắt thì app không xét thư/tin của kênh đó (NTF-UC01/BR-7) nên cũng là chưa báo được
     val mailOn = Notifier.channelOn(a, Notifier.CH_MAIL)
@@ -120,19 +125,14 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
             }
         }
 
-        SectionCard("Lần kiểm gần nhất") {
-            if (summary == null) {
-                Text("Chưa có lần kiểm nào", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Text(
-                    "${formatTime(summary.ts)} · ${ResultText.ago(now, summary.ts)} · ${ResultText.triggerLabel(summary.trigger)}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            // Mỗi tài khoản: chấm + địa chỉ + số thư/tin vừa báo; bấm vào hiện chi tiết như ở tab Tài khoản
+        if (error != null) AuthErrorCard(error) { a.authError.value = null }
+
+        SectionCard("Tài khoản") {
+            if (rows.isEmpty()) Text("Chưa có tài khoản nào.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Mỗi tài khoản: chấm + địa chỉ + số thư/tin vừa báo; bấm vào mới hiện chi tiết và thao tác (NTF-UC02/BR-9)
             rows.forEach { (email, reauth, o) ->
                 Row(
-                    Modifier.fillMaxWidth().clickable { opened = email }.padding(vertical = 8.dp),
+                    Modifier.fillMaxWidth().clickable { opened = email }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     AccountDot(ResultText.accountStatus(o, reauth))
@@ -143,6 +143,19 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
                     MoreDots()
                 }
             }
+            if (rows.isNotEmpty()) StatusLegend()
+            Button(onClick = { a.addAccount() }, modifier = Modifier.fillMaxWidth()) { Text("Thêm tài khoản Gmail") }
+        }
+
+        SectionCard("Lần kiểm gần nhất") {
+            if (summary == null) {
+                Text("Chưa có lần kiểm nào", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text(
+                    "${formatTime(summary.ts)} · ${ResultText.ago(now, summary.ts)} · ${ResultText.triggerLabel(summary.trigger)}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (enabled) InfoRow("Lần kiểm kế tiếp", formatTime(next))
             Button(onClick = { a.checkNow() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
                 Text(if (checking) "Đang kiểm…" else "Kiểm ngay")
@@ -152,7 +165,83 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
 
     opened?.let { email ->
         rows.firstOrNull { it.first == email }?.let { (_, reauth, o) ->
-            AccountDialog(a, email, reauth, o, ChatFilter.isWorkspace(email), onRemove = null, onClose = { opened = null })
+            AccountDialog(
+                a, email, reauth, o, workspace = ChatFilter.isWorkspace(email),
+                onRemove = { opened = null; confirmRemove = email },
+                onClose = { opened = null },
+            )
         }
     }
+
+    confirmRemove?.let { email ->
+        AlertDialog(
+            onDismissRequest = { confirmRemove = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    a.removeAccount(email)
+                    confirmRemove = null
+                }) { Text("Xoá") }
+            },
+            dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text("Huỷ") } },
+            title = { Text("Ngừng theo dõi?") },
+            text = {
+                Text("App thôi kiểm $email. Quyền đọc thư đã cấp vẫn còn trong tài khoản Google; muốn thu hồi thì vào myaccount.google.com → Bảo mật.")
+            },
+        )
+    }
+}
+
+/**
+ * Chi tiết một tài khoản (NTF-UC02/BR-9): trạng thái Gmail, Chat bằng lời, lý do và cách xử lý; cấp lại quyền; xoá.
+ * Nút Chat ghi "Cấp lại quyền Chat" khi đã cấp, để thống nhất với Gmail.
+ */
+@Composable
+private fun AccountDialog(
+    a: MainActivity,
+    email: String,
+    reauth: Boolean,
+    outcome: AccountOutcome?,
+    workspace: Boolean,
+    onRemove: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val gmailLine = when {
+        reauth -> "${ResultText.NOT_CONNECTED} · Cần cấp lại quyền"
+        outcome != null -> ResultText.accountLine(outcome)
+        else -> ResultText.NOT_CONNECTED
+    }
+    val gmailBad = reauth || outcome == null || ResultText.isProblem(outcome.code)
+    // Dòng Chat chỉ có ở tài khoản công ty; chưa kiểm Chat lần nào là chưa kết nối
+    val chatLine = if (workspace) outcome?.let { ResultText.chatLine(it) } ?: ResultText.NOT_CONNECTED else null
+    val chatBad = outcome == null || outcome.chatCode.isEmpty() || ResultText.isProblem(outcome.chatCode)
+    val notice = ResultText.accountNotice(outcome?.code, reauth) ?: ResultText.accountNotice(outcome?.chatCode, reauth = false)
+    val normal = MaterialTheme.colorScheme.onSurfaceVariant
+    val error = MaterialTheme.colorScheme.error
+
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { TextButton(onClick = onClose) { Text("Đóng") } },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AccountDot(ResultText.accountStatus(outcome, reauth))
+                Text(email, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Gmail: $gmailLine", color = if (gmailBad) error else normal)
+                chatLine?.let { Text("Chat: $it", color = if (chatBad) error else normal) }
+                notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = normal) }
+                OutlinedButton(onClick = { onClose(); a.authorizeAccount(email) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Cấp lại quyền Gmail")
+                }
+                if (chatLine != null) {
+                    OutlinedButton(onClick = { onClose(); a.authorizeChat(email) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (ResultText.chatGranted(outcome)) "Cấp lại quyền Chat" else "Cấp quyền Chat")
+                    }
+                }
+                TextButton(onClick = onRemove, modifier = Modifier.fillMaxWidth()) { Text("Xoá tài khoản", color = error) }
+            }
+        },
+    )
 }

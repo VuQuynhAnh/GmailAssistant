@@ -4,13 +4,10 @@ import com.personalextension.core.ui.InfoRow
 import com.personalextension.core.ui.SectionCard
 import com.personalextension.core.ui.TabPage
 import android.app.TimePickerDialog
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -24,9 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.personalextension.gmail.AccountOutcome
 import com.personalextension.gmail.AlarmScheduler
 import com.personalextension.gmail.ChatFilter
 import com.personalextension.gmail.DeviceState
@@ -34,22 +29,18 @@ import com.personalextension.gmail.MainActivity
 import com.personalextension.gmail.Notifier
 import com.personalextension.gmail.NotifySchedule
 import com.personalextension.gmail.Prefs
-import com.personalextension.gmail.ResultText
 import com.personalextension.gmail.TimeRange
 
 /**
- * Tài khoản và mọi cài đặt: danh sách tài khoản, giờ thông báo, cách kiểm thư, quyền & thông báo,
- * xuất nhật ký đo.
+ * Thiết lập: giờ thông báo, cách kiểm thư, quyền & thông báo, xuất nhật ký đo (NTF-UC02/BR-9). Danh sách và thao tác
+ * tài khoản nằm ở tab Tổng quan.
  */
 @Composable
-fun AccountsTab(a: MainActivity) {
+fun SettingsTab(a: MainActivity) {
     a.tick.intValue
     val prefs = Prefs(a)
-    val summary = prefs.lastSummary
-    val rows = prefs.accounts.map { email -> Triple(email, prefs.needsReauth(email), summary?.outcomeOf(email)) }
     // Chỉ tài khoản công ty (Workspace) có tin Chat
-    val hasChat = rows.any { ChatFilter.isWorkspace(it.first) }
-    val error = a.authError.value
+    val hasChat = prefs.accounts.any { ChatFilter.isWorkspace(it) }
     val schedule = prefs.schedule
     val mode = prefs.mode
     val minutes = prefs.dayMinutes
@@ -58,30 +49,9 @@ fun AccountsTab(a: MainActivity) {
     val canExact = AlarmScheduler.canExact(a)
     val battery = a.ignoringBattery()
     val bucket = DeviceState.bucketName(DeviceState.capture(a).bucket)
-    var opened by remember { mutableStateOf<String?>(null) }
-    var confirmRemove by remember { mutableStateOf<String?>(null) }
     var confirmClearLog by remember { mutableStateOf(false) }
 
-    TabPage("Tài khoản") {
-        if (error != null) AuthErrorCard(error) { a.authError.value = null }
-
-        SectionCard("Tài khoản Gmail") {
-            if (rows.isEmpty()) Text("Chưa có tài khoản nào.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            // Mỗi tài khoản một dòng: chấm trạng thái + địa chỉ; bấm vào mới hiện chi tiết và thao tác (NTF-UC02/BR-9)
-            rows.forEach { (email, reauth, outcome) ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { opened = email }.padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AccountDot(ResultText.accountStatus(outcome, reauth))
-                    Text(email, Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.Medium)
-                    MoreDots()
-                }
-            }
-            if (rows.isNotEmpty()) StatusLegend()
-            Button(onClick = { a.addAccount() }, modifier = Modifier.fillMaxWidth()) { Text("Thêm tài khoản Gmail") }
-        }
-
+    TabPage("Thiết lập") {
         ScheduleCard(a, schedule)
 
         SectionCard("Cách kiểm thư") {
@@ -130,33 +100,6 @@ fun AccountsTab(a: MainActivity) {
         }
     }
 
-    opened?.let { email ->
-        rows.firstOrNull { it.first == email }?.let { (_, reauth, outcome) ->
-            AccountDialog(
-                a, email, reauth, outcome, workspace = ChatFilter.isWorkspace(email),
-                onRemove = { opened = null; confirmRemove = email },
-                onClose = { opened = null },
-            )
-        }
-    }
-
-    confirmRemove?.let { email ->
-        AlertDialog(
-            onDismissRequest = { confirmRemove = null },
-            confirmButton = {
-                TextButton(onClick = {
-                    a.removeAccount(email)
-                    confirmRemove = null
-                }) { Text("Xoá") }
-            },
-            dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text("Huỷ") } },
-            title = { Text("Ngừng theo dõi?") },
-            text = {
-                Text("App thôi kiểm $email. Quyền đọc thư đã cấp vẫn còn trong tài khoản Google; muốn thu hồi thì vào myaccount.google.com → Bảo mật.")
-            },
-        )
-    }
-
     if (confirmClearLog) {
         AlertDialog(
             onDismissRequest = { confirmClearLog = false },
@@ -171,64 +114,6 @@ fun AccountsTab(a: MainActivity) {
             text = { Text("Mọi số đo đã ghi sẽ mất. Muốn giữ thì Xuất CSV trước.") },
         )
     }
-}
-
-/**
- * Chi tiết một tài khoản (NTF-UC02/BR-9), dùng ở tab Tài khoản và Tổng quan: trạng thái Gmail, Chat bằng lời, lý do và
- * cách xử lý; cấp lại quyền; xoá khi có [onRemove] (chỉ ở tab Tài khoản). Nút Chat ghi "Cấp lại quyền Chat" khi đã cấp,
- * để thống nhất với Gmail.
- */
-@Composable
-fun AccountDialog(
-    a: MainActivity,
-    email: String,
-    reauth: Boolean,
-    outcome: AccountOutcome?,
-    workspace: Boolean,
-    onRemove: (() -> Unit)?,
-    onClose: () -> Unit,
-) {
-    val gmailLine = when {
-        reauth -> "${ResultText.NOT_CONNECTED} · Cần cấp lại quyền"
-        outcome != null -> ResultText.accountLine(outcome)
-        else -> ResultText.NOT_CONNECTED
-    }
-    val gmailBad = reauth || outcome == null || ResultText.isProblem(outcome.code)
-    // Dòng Chat chỉ có ở tài khoản công ty; chưa kiểm Chat lần nào là chưa kết nối
-    val chatLine = if (workspace) outcome?.let { ResultText.chatLine(it) } ?: ResultText.NOT_CONNECTED else null
-    val chatBad = outcome == null || outcome.chatCode.isEmpty() || ResultText.isProblem(outcome.chatCode)
-    val notice = ResultText.accountNotice(outcome?.code, reauth) ?: ResultText.accountNotice(outcome?.chatCode, reauth = false)
-    val normal = MaterialTheme.colorScheme.onSurfaceVariant
-    val error = MaterialTheme.colorScheme.error
-
-    AlertDialog(
-        onDismissRequest = onClose,
-        confirmButton = { TextButton(onClick = onClose) { Text("Đóng") } },
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AccountDot(ResultText.accountStatus(outcome, reauth))
-                Text(email, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Gmail: $gmailLine", color = if (gmailBad) error else normal)
-                chatLine?.let { Text("Chat: $it", color = if (chatBad) error else normal) }
-                notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = normal) }
-                OutlinedButton(onClick = { onClose(); a.authorizeAccount(email) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Cấp lại quyền Gmail")
-                }
-                if (chatLine != null) {
-                    OutlinedButton(onClick = { onClose(); a.authorizeChat(email) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (ResultText.chatGranted(outcome)) "Cấp lại quyền Chat" else "Cấp quyền Chat")
-                    }
-                }
-                if (onRemove != null) {
-                    TextButton(onClick = onRemove, modifier = Modifier.fillMaxWidth()) { Text("Xoá tài khoản", color = error) }
-                }
-            }
-        },
-    )
 }
 
 /**

@@ -81,7 +81,7 @@ phải tạo khoá mới, mọi máy gỡ app cài lại và sửa SHA-1 trong G
    - **Test users → Add users**: thêm mọi địa chỉ Gmail sẽ dùng trong app → **Save**. Ở trạng thái Testing, tài khoản không có trong danh sách này bị Google từ chối.
    - (Tuỳ chọn) **Publish app** để thành **In production**, khi đó quyền không hết hạn.
      Đã gặp (2026-12-09): nút Publish bị khoá với câu "must complete your configuration on the Branding page", dù Branding đã đủ các ô bắt buộc. Nhiều khả năng Google cần thêm trang chủ và chính sách bảo mật công khai.
-     Tạm thời để Testing: quyền hết hạn sau 7 ngày, app báo "Cần cấp lại quyền", bấm **Cấp lại** ở tab Tài khoản.
+     Tạm thời để Testing: quyền hết hạn sau 7 ngày, app báo "Cần cấp lại quyền", bấm vào tài khoản ở tab Tổng quan → **Cấp lại quyền Gmail**.
 5. Mục **Clients → Create client** (đã có client cho Gmail Assistant cũ thì vẫn tạo thêm client này; SHA-1 giống
    client cũ vì khoá ký không đổi):
    - Application type: **Android**
@@ -95,7 +95,7 @@ Mục Data Access không cần thêm scope: app tự xin quyền đọc thư lú
 
 6. Ô tìm kiếm gõ **Google Chat API** → **Enable**.
 7. Trong trang Google Chat API → tab **Configuration**: App name (vd `Mail Notifier`), Avatar URL (ảnh bất kỳ, vd `https://www.gstatic.com/images/branding/product/2x/chat_48dp.png`), Description; **bỏ chọn** các tính năng tương tác (Interactive features) → **Save**. Chat API trả 404 cho mọi lời gọi nếu chưa có bước này.
-8. Trên điện thoại: tab **Tài khoản** → **Cấp quyền Chat** ở tài khoản công ty. Lần kiểm đầu chỉ lấy mốc; từ lần sau báo tin mới.
+8. Trên điện thoại: tab **Tổng quan** → bấm tài khoản công ty → **Cấp quyền Chat**. Lần kiểm đầu chỉ lấy mốc; từ lần sau báo tin mới.
 
 App chỉ đọc: danh sách phòng, tin, mình là thành viên nào, cài đặt thông báo và mốc đã đọc của từng phòng. IT công ty có thể chặn Chat riêng với Gmail; khi đó app báo và ngừng tự kiểm Chat của tài khoản đó.
 
@@ -119,7 +119,7 @@ Mở **Personal Extension** → thẻ **Gmail Assistant**. Lần đầu tiện �
 3. Cấp quyền: thông báo, báo thức chính xác, bỏ tối ưu pin (mỗi dòng có nút Cấp).
 4. **Mở cài đặt app** → trong ColorOS cho phép chạy nền và tự khởi động; khoá thẻ Personal Extension ở màn đa nhiệm.
 5. Bật thông báo nổi / màn khoá của kênh **Thư mới** (ColorOS hay tắt sẵn) → **Gửi thử**.
-6. **Bật theo dõi**. Chỉnh giờ thông báo ở tab **Tài khoản** nếu cần. Tuỳ chọn: thêm tiện ích.
+6. **Bật theo dõi**. Chỉnh giờ thông báo ở tab **Thiết lập** nếu cần. Tuỳ chọn: thêm tiện ích.
 
 | Mã lỗi khi thêm tài khoản | Nghĩa | Xử lý |
 |---|---|---|
@@ -135,8 +135,8 @@ Mở **Personal Extension** → thẻ **Gmail Assistant**. Lần đầu tiện �
 
 | Tab | Nội dung |
 |---|---|
-| Tổng quan | Chấm trạng thái chung và từng tài khoản (bấm vào xem chi tiết), bật/tắt theo dõi, đang trong hay ngoài giờ thông báo, việc cần xử lý, **lần kiểm gần nhất**, lần kế tiếp, Kiểm ngay |
-| Tài khoản | Tài khoản: mỗi tài khoản một **chấm trạng thái** (xanh lá bình thường, vàng cần cấp quyền, đỏ chưa kết nối), bấm vào mở popup trạng thái Gmail/Chat, Cấp lại quyền, Xoá; Thêm. **Giờ thông báo**, chu kỳ và cách chạy nền (**Ưu tiên tối ưu pin** / **Ưu tiên thông báo chính xác**, icon dấu hỏi giải thích), quyền và thông báo thử, Xuất CSV nhật ký |
+| Tổng quan | Chấm trạng thái chung, bật/tắt theo dõi, đang trong hay ngoài giờ thông báo, việc cần xử lý (bấm Xử lý ở cảnh báo của tài khoản là mở thẳng popup tài khoản đó). **Tài khoản**: mỗi tài khoản một **chấm trạng thái** (xanh lá bình thường, vàng cần cấp quyền, đỏ chưa kết nối), bấm vào mở popup trạng thái Gmail/Chat, Cấp lại quyền, Xoá; nút **Thêm tài khoản Gmail**. **Lần kiểm gần nhất**, lần kế tiếp, Kiểm ngay |
+| Thiết lập | **Giờ thông báo**, chu kỳ và cách chạy nền (**Ưu tiên tối ưu pin** / **Ưu tiên thông báo chính xác**, icon dấu hỏi giải thích), quyền và thông báo thử, Xuất CSV nhật ký |
 | Hướng dẫn | Các bước thiết lập quan trọng kèm nút mở thẳng trang cần làm, tự đánh dấu bước đã xong |
 
 Giao diện theo Material You: Android 12+ lấy màu theo hình nền, cả trong app và tiện ích.
@@ -163,7 +163,7 @@ Chỉ lưu một lỗi mới nhất, trong bộ nhớ riêng của app, không t
 1. Dùng máy bình thường **một ngày ở Ưu tiên tối ưu pin** (chế độ A), rồi **một ngày ở Ưu tiên thông báo chính xác** (chế độ B). Trong ngày có lúc để máy nằm yên trên bàn ≥ 2 giờ.
 2. Chen vào: đổi Wi-Fi ↔ 4G/5G, bật chế độ máy bay 10 phút, khởi động lại máy một lần.
 3. Ghi pin % đầu và cuối mỗi ngày, chụp màn dùng pin và dữ liệu của app trong cài đặt.
-4. Cuối cùng vào tab **Tài khoản** → **Nhật ký đo → Xuất CSV** rồi phân tích trên máy tính (cột `trigger` để loại lần bấm tay).
+4. Cuối cùng vào tab **Thiết lập** → **Nhật ký đo → Xuất CSV** rồi phân tích trên máy tính (cột `trigger` để loại lần bấm tay).
 
 App không có màn số đo, chỉ ghi file nhật ký và tự xoá bản ghi quá 7 ngày, nên không nặng máy.
 Nhật ký không ghi địa chỉ email, người gửi, tiêu đề hay token; tài khoản ghi theo số thứ tự (a1, a2).
@@ -214,7 +214,7 @@ thứ cần tìm → chọn **Google Lens**, **Gemini** hoặc **Chia sẻ…** 
 
 ## Giờ thông báo (Gmail Assistant)
 
-- Một hay nhiều khung giờ, dùng chung cho mọi ngày (tab Tài khoản). Mặc định 06:30–22:00.
+- Một hay nhiều khung giờ, dùng chung cho mọi ngày (tab Thiết lập). Mặc định 06:30–22:00.
 - Trong khung: mục tiêu kiểm mỗi 1 hoặc 2 phút (chọn trong app; mặc định 1 phút). Cách chạy nền mặc định **Ưu tiên thông báo chính xác**.
 - Mọi tài khoản được kiểm cùng lúc (Chat đọc tối đa 5 phòng cùng lúc): tài khoản mạng chậm không làm trễ tài khoản khác.
 - Lỡ vuốt app khỏi đa nhiệm: dịch vụ nền tự chạy lại sau khoảng 5 giây; bị hệ thống giết vì lý do khác thì chậm nhất 90 giây. Máy coi vuốt là Buộc dừng thì chỉ chạy lại khi mở app, nên khoá thẻ app trong đa nhiệm.

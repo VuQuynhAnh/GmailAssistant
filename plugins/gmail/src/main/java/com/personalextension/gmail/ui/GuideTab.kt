@@ -71,7 +71,7 @@ fun GuideTab(a: MainActivity, go: (Tab) -> Unit) {
         Step(2, "Thêm tài khoản Gmail", hasAccount) {
             Text(
                 "Gặp \"Google chưa xác minh ứng dụng này\" thì bấm Tiếp tục. Ở chế độ Testing, 7 ngày phải bấm Cấp lại quyền một lần. " +
-                    "Tài khoản công ty muốn nhận tin Chat: ở tab Tài khoản bấm Cấp quyền Chat.",
+                    "Tài khoản công ty muốn nhận tin Chat: ở tab Tổng quan bấm vào tài khoản rồi Cấp quyền Chat.",
                 style = MaterialTheme.typography.bodySmall,
             )
             if (error != null) AuthErrorCard(error) { a.authError.value = null }
@@ -108,7 +108,7 @@ fun GuideTab(a: MainActivity, go: (Tab) -> Unit) {
             } else {
                 Button(onClick = { a.setEnabled(true) }) { Text("Bật theo dõi") }
             }
-            Text("Giờ thông báo (mặc định 06:30–22:00) chỉnh ở tab Tài khoản.", style = MaterialTheme.typography.bodySmall)
+            Text("Giờ thông báo (mặc định 06:30–22:00) chỉnh ở tab Thiết lập.", style = MaterialTheme.typography.bodySmall)
         }
 
         Step(7, "Tiện ích màn hình chính (tuỳ chọn)", widget) {

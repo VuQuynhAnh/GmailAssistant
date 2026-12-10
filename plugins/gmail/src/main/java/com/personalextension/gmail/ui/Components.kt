@@ -35,7 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.personalextension.core.ui.StatusDot
@@ -136,7 +138,17 @@ private fun HelpMark(title: String, text: String) {
         val color = MaterialTheme.colorScheme.primary
         Box(Modifier.clickable { scope.launch { state.show() } }.padding(8.dp)) {
             Box(Modifier.size(18.dp).border(1.5.dp, color, CircleShape), contentAlignment = Alignment.Center) {
-                Text("?", color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                // Dòng chữ mặc định cao 24sp nên dấu hỏi bị đẩy xuống dưới tâm vòng tròn: ép cao dòng bằng cỡ chữ và căn giữa
+                Text(
+                    "?",
+                    color = color,
+                    fontWeight = FontWeight.Bold,
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        lineHeight = 12.sp,
+                        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                    ),
+                )
             }
         }
     }

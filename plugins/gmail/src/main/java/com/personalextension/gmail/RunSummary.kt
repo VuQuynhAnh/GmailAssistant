@@ -18,7 +18,7 @@ data class AccountOutcome(
 )
 
 /**
- * Chấm trạng thái tài khoản ở tab Tài khoản (NTF-UC02/BR-9), xếp từ tốt tới xấu:
+ * Chấm trạng thái tài khoản ở tab Tổng quan (NTF-UC02/BR-9), xếp từ tốt tới xấu:
  * xanh lá đọc được bình thường, vàng cần người dùng cấp (lại) quyền, đỏ chưa kết nối.
  */
 enum class AccountStatus { OK, NEEDS_GRANT, NOT_CONNECTED }

@@ -23,10 +23,10 @@ import com.personalextension.gmail.Prefs
 import com.personalextension.gmail.R
 import kotlinx.coroutines.delay
 
-/** Các tab ở thanh dưới cùng. Cài đặt nằm chung tab Tài khoản. */
+/** Các tab ở thanh dưới cùng. Tài khoản quản lý ở Tổng quan; tab Thiết lập chỉ có thiết lập (NTF-UC02/BR-9). */
 enum class Tab(val label: String, @DrawableRes val icon: Int) {
     OVERVIEW("Tổng quan", R.drawable.gmail_ic_tab_home),
-    ACCOUNTS("Tài khoản", R.drawable.gmail_ic_tab_person),
+    SETTINGS("Thiết lập", R.drawable.gmail_ic_tab_settings),
     GUIDE("Hướng dẫn", R.drawable.gmail_ic_tab_help),
 }
 
@@ -60,7 +60,7 @@ fun AppScreen(a: MainActivity) {
             val go: (Tab) -> Unit = { tab = it }
             when (tab) {
                 Tab.OVERVIEW -> OverviewTab(a, go)
-                Tab.ACCOUNTS -> AccountsTab(a)
+                Tab.SETTINGS -> SettingsTab(a)
                 Tab.GUIDE -> GuideTab(a, go)
             }
         }

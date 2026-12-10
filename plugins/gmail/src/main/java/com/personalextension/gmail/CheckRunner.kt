@@ -285,7 +285,7 @@ object CheckRunner {
     private suspend fun checkChat(context: Context, prefs: Prefs, seen: SeenIds, email: String): AccountResult {
         val token = when (val t = GoogleAuth.silentToken(context, email, GoogleAuth.CHAT)) {
             is GoogleAuth.Token.Ok -> t.accessToken
-            // Quyền Chat cấp trong app (tab Tài khoản); không báo thông báo hệ thống vì Gmail vẫn chạy
+            // Quyền Chat cấp trong app (popup tài khoản ở tab Tổng quan); không báo thông báo hệ thống vì Gmail vẫn chạy
             is GoogleAuth.Token.NeedsUi -> return AccountResult(ResultText.CHAT_GRANT)
             is GoogleAuth.Token.Failed -> return AccountResult("auth_${t.reason}")
         }

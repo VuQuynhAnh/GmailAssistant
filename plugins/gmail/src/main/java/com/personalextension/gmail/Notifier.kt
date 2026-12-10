@@ -401,7 +401,7 @@ object Notifier {
             .setColor(ACCENT)
             .setContentTitle("Cần cấp lại quyền đọc thư")
             .setContentText(email)
-            .setStyle(Notification.BigTextStyle().bigText("$email\nMở Personal Extension → Gmail Assistant → tab Tài khoản → Cấp lại."))
+            .setStyle(Notification.BigTextStyle().bigText("$email\nMở Personal Extension → Gmail Assistant → Tổng quan → bấm tài khoản → Cấp lại quyền Gmail."))
             .setContentIntent(openApp(context))
             .setAutoCancel(true)
             .build()
