@@ -5,6 +5,7 @@ import android.accounts.AccountManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -102,6 +103,24 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+    }
+
+    /**
+     * Lần kiểm chạy nền (dịch vụ, báo thức) xong thì vẽ lại, để chấm trạng thái không đứng ở kết quả cũ tới lúc mở lại
+     * app (NTF-UC02/BR-9). Giữ tham chiếu mạnh: SharedPreferences chỉ giữ listener bằng tham chiếu yếu.
+     */
+    private val summaryListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == Prefs.KEY_LAST_SUMMARY) refresh()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Prefs.storage(this).registerOnSharedPreferenceChangeListener(summaryListener)
+    }
+
+    override fun onStop() {
+        Prefs.storage(this).unregisterOnSharedPreferenceChangeListener(summaryListener)
+        super.onStop()
     }
 
     internal fun refresh() {
@@ -248,6 +267,8 @@ class MainActivity : ComponentActivity() {
                 authError.value = null
                 say("Đã thêm $email")
                 StatusWidget.update(this@MainActivity)
+                // Kiểm ngay tài khoản vừa thêm: chưa kiểm lần nào thì chấm trạng thái là "Chưa kết nối" (NTF-UC02/BR-9)
+                checkNow()
             } catch (e: GmailApi.HttpError) {
                 if (ResultText.httpResult(e.code, e.reason) == ResultText.ADMIN_BLOCKED) {
                     // Người dùng chủ động thử lại mà vẫn bị chặn: báo lại; tài khoản đã theo dõi thì vẫn ngừng tự kiểm

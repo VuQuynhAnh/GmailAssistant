@@ -1,6 +1,7 @@
 package com.personalextension.gmail
 
 import android.content.Context
+import android.content.SharedPreferences
 
 /**
  * Cài đặt và trạng thái lưu trên máy (SharedPreferences riêng của tiện ích, tên theo id tiện ích; không sao lưu
@@ -8,7 +9,7 @@ import android.content.Context
  * Không lưu token: token do Google Play services giữ, app xin lại mỗi lần kiểm.
  */
 class Prefs(context: Context) {
-    private val sp = context.applicationContext.getSharedPreferences(GmailPlugin.ID, Context.MODE_PRIVATE)
+    private val sp = storage(context)
 
     var enabled: Boolean
         get() = sp.getBoolean("enabled", false)
@@ -125,8 +126,8 @@ class Prefs(context: Context) {
 
     /** Tóm tắt lần kiểm gần nhất cho tab Tổng quan và tiện ích (NTF-UC02); `null` khi chưa kiểm lần nào. */
     var lastSummary: RunSummary?
-        get() = RunSummary.parse(sp.getString("last_summary", null))
-        set(v) = sp.edit().putString("last_summary", v?.serialize()).apply()
+        get() = RunSummary.parse(sp.getString(KEY_LAST_SUMMARY, null))
+        set(v) = sp.edit().putString(KEY_LAST_SUMMARY, v?.serialize()).apply()
 
     fun loadSeen(): SeenIds = SeenIds.parse(sp.getString("seen", null))
 
@@ -141,6 +142,13 @@ class Prefs(context: Context) {
     }
 
     companion object {
+        /** Khoá của tóm tắt lần kiểm gần nhất: màn hình theo dõi khoá này để tự vẽ lại khi lần kiểm nền xong. */
+        const val KEY_LAST_SUMMARY = "last_summary"
+
+        /** Kho cài đặt của tiện ích (tên theo id tiện ích). */
+        fun storage(context: Context): SharedPreferences =
+            context.applicationContext.getSharedPreferences(GmailPlugin.ID, Context.MODE_PRIVATE)
+
         const val MODE_ALARM = "A"
         const val MODE_DAY_SERVICE = "B"
     }
