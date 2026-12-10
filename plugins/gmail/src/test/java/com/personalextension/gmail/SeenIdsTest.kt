@@ -37,7 +37,7 @@ class SeenIdsTest {
     }
 
     @Test
-    fun `nhiều tài khoản kiểm cùng lúc: mỗi thư chỉ được nhận báo một lần`() {
+    fun `nhiều tài khoản kiểm cùng lúc thì mỗi thư vẫn chỉ được nhận báo một lần`() {
         // Các tài khoản được kiểm song song và ghi chung một danh sách (NTF-UC01/BR-7, BR-9)
         val seen = SeenIds(max = 100_000)
         val accepted = java.util.concurrent.atomic.AtomicInteger()
