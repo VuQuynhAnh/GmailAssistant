@@ -92,4 +92,29 @@ class SyncRulesTest {
         assertFalse(SyncRules.stoppedByUser(listOf(3, 13)))
         assertFalse(SyncRules.stoppedByUser(emptyList()))
     }
+
+    @Test
+    fun `bật màn hình thì kiểm ngay nếu lần kiểm cuối đã cách 30 giây`() {
+        // SC: NTF-UC01-SC19
+        val last = 1_000_000L
+        assertTrue(SyncRules.checkOnScreenOn(last, last + 30_000))
+        assertTrue(SyncRules.checkOnScreenOn(last, last + 45_000))
+        // Vừa kiểm xong thì không kiểm lại, bật tắt màn hình liên tục cũng không gọi Google dồn dập
+        assertFalse(SyncRules.checkOnScreenOn(last, last + 10_000))
+    }
+
+    @Test
+    fun `có mạng lại sau lần kiểm lỗi mạng thì kiểm ngay`() {
+        // SC: NTF-UC01-SC20
+        assertTrue(SyncRules.isNetworkError("no_net"))
+        assertTrue(SyncRules.isNetworkError("io_SocketTimeoutException"))
+        assertFalse(SyncRules.isNetworkError("ok"))
+        assertFalse(SyncRules.isNetworkError("http_500"))
+        val last = 1_000_000L
+        assertTrue(SyncRules.checkOnNetwork(true, last, last + 10_000))
+        // Lần trước kiểm được bình thường: đổi mạng không cần kiểm thêm
+        assertFalse(SyncRules.checkOnNetwork(false, last, last + 60_000))
+        // Mạng chập chờn bật tắt liên tục: không kiểm dồn
+        assertFalse(SyncRules.checkOnNetwork(true, last, last + 3_000))
+    }
 }

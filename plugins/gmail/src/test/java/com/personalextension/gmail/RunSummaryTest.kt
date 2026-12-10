@@ -162,4 +162,15 @@ class RunSummaryTest {
         assertEquals("Kiểm 10:04", ResultText.widgetDetail(at(10, 4), 0, 0, zone))
         assertEquals("Chưa kiểm lần nào", ResultText.widgetDetail(0, 0, 0, zone))
     }
+
+    @Test
+    fun `lần kiểm có tài khoản lỗi mạng ở Gmail hay Chat`() {
+        // SC: NTF-UC01-SC20
+        val ok = RunSummary(1L, "service", listOf(AccountOutcome("a@example.com", "ok"), AccountOutcome("nv@congty.example", "ok", chatCode = "ok")))
+        assertFalse(ok.hasNetworkError)
+        assertTrue(ok.copy(accounts = listOf(AccountOutcome("a@example.com", "no_net"))).hasNetworkError)
+        assertTrue(ok.copy(accounts = listOf(AccountOutcome("nv@congty.example", "ok", chatCode = "io_SocketException"))).hasNetworkError)
+        assertEquals("khi bật màn hình", ResultText.triggerLabel("screen_on"))
+        assertEquals("khi có mạng lại", ResultText.triggerLabel("network"))
+    }
 }

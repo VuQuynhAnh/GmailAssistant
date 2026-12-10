@@ -74,4 +74,26 @@ object SyncRules {
      */
     fun stoppedByUser(reasons: List<Int>): Boolean =
         reasons.any { it == REASON_USER_REQUESTED || it == REASON_USER_STOPPED }
+
+    /** Khoảng cách tối thiểu tới lần kiểm cuối để bật màn hình là kiểm ngay (NTF-UC01/BR-14). */
+    const val SCREEN_ON_MIN_GAP_MS = 30_000L
+
+    /** Khoảng cách tối thiểu giữa hai lần kiểm do có mạng lại, phòng mạng chập chờn bật tắt liên tục (NTF-UC01/BR-14). */
+    const val NETWORK_MIN_GAP_MS = 10_000L
+
+    /**
+     * Người dùng bật màn hình: thư tới giữa hai lượt kiểm hiện ngay lúc cầm máy lên thay vì chờ hết chu kỳ. Vừa kiểm
+     * xong thì thôi, để bật tắt màn hình liên tục không gọi Google dồn dập (NTF-UC01/BR-14).
+     */
+    fun checkOnScreenOn(lastRunAt: Long, nowMs: Long): Boolean = nowMs - lastRunAt >= SCREEN_ON_MIN_GAP_MS
+
+    /** Mã kết quả do mất mạng hoặc mạng lỗi giữa chừng (không phải lỗi của Google). */
+    fun isNetworkError(code: String): Boolean = code == "no_net" || code.startsWith("io_")
+
+    /**
+     * Có mạng lại (bật Wi-Fi, chuyển sang 4G…) mà lần kiểm gần nhất hỏng vì mạng: kiểm ngay thay vì chờ lượt sau.
+     * Lần trước kiểm được bình thường thì đổi mạng không cần kiểm thêm (NTF-UC01/BR-14).
+     */
+    fun checkOnNetwork(lastHadNetworkError: Boolean, lastRunAt: Long, nowMs: Long): Boolean =
+        lastHadNetworkError && nowMs - lastRunAt >= NETWORK_MIN_GAP_MS
 }

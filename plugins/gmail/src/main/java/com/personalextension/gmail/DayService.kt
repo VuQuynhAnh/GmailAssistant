@@ -1,9 +1,13 @@
 package com.personalextension.gmail
 
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -11,8 +15,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 
 /**
@@ -36,6 +41,24 @@ class DayService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var wakeLock: PowerManager.WakeLock? = null
+
+    /** Lý do kiểm sớm hơn chu kỳ (bật màn hình, có mạng lại); vòng lặp nhận rồi kiểm ngay (NTF-UC01/BR-14). */
+    private val early = Channel<String>(Channel.CONFLATED)
+    private var listening = false
+
+    private val screenOn = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (SyncRules.checkOnScreenOn(Prefs(context).lastRunAt, System.currentTimeMillis())) early.trySend("screen_on")
+        }
+    }
+
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(net: Network) {
+            val prefs = Prefs(this@DayService)
+            val failed = prefs.lastSummary?.hasNetworkError ?: false
+            if (SyncRules.checkOnNetwork(failed, prefs.lastRunAt, System.currentTimeMillis())) early.trySend("network")
+        }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val notification = Notifier.serviceNotification(this)
@@ -62,6 +85,11 @@ class DayService : Service() {
                     acquire(24 * 60 * 60 * 1000L)
                 }
             RunLog.event(this, "service_start")
+            // Bật màn hình chỉ nhận được khi đăng ký lúc chạy (không khai trong manifest được từ Android 8)
+            val filter = IntentFilter(Intent.ACTION_SCREEN_ON)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOn, filter, RECEIVER_NOT_EXPORTED) else registerReceiver(screenOn, filter)
+            getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
+            listening = true
             scope.launch { loop() }
         }
         return START_STICKY
@@ -69,13 +97,18 @@ class DayService : Service() {
 
     private suspend fun loop() {
         val prefs = Prefs(this)
+        var trigger = "service"
         while (prefs.enabled && prefs.mode == Prefs.MODE_DAY_SERVICE && prefs.schedule.isActive(LocalDateTime.now())) {
             val intervalMs = prefs.dayMinutes * 60_000L
             val start = System.currentTimeMillis()
             // Báo thức dự phòng: service bị giết thì báo thức này bật lại service hoặc kiểm thay
             AlarmScheduler.schedule(this, start + SyncRules.backupDelayMs(intervalMs), "backup")
-            CheckRunner.run(this, "service", start)
-            delay((start + intervalMs - System.currentTimeMillis()).coerceAtLeast(1_000))
+            CheckRunner.run(this, trigger, start)
+            // Tín hiệu tới trong lúc đang kiểm đã được lần này đáp ứng
+            early.tryReceive()
+            // Chờ tới lượt kế tiếp; bật màn hình hay có mạng lại thì kiểm sớm và chu kỳ tính lại từ lần đó, không chạy chồng
+            val waitMs = (start + intervalMs - System.currentTimeMillis()).coerceAtLeast(1_000)
+            trigger = withTimeoutOrNull(waitMs) { early.receive() } ?: "service"
         }
         if (prefs.enabled) AlarmScheduler.scheduleNext(this)
         stopSelf()
@@ -94,6 +127,11 @@ class DayService : Service() {
     override fun onDestroy() {
         running = false
         scope.cancel()
+        if (listening) {
+            listening = false
+            unregisterReceiver(screenOn)
+            getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
+        }
         wakeLock?.takeIf { it.isHeld }?.release()
         RunLog.event(this, "service_stop")
         super.onDestroy()

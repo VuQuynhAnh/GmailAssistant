@@ -79,9 +79,10 @@ phải tạo khoá mới, mọi máy gỡ app cài lại và sửa SHA-1 trong G
    - Contact email: email của bạn → đồng ý → **Create**
 4. Mục **Audience**:
    - **Test users → Add users**: thêm mọi địa chỉ Gmail sẽ dùng trong app → **Save**. Ở trạng thái Testing, tài khoản không có trong danh sách này bị Google từ chối.
-   - (Tuỳ chọn) **Publish app** để thành **In production**, khi đó quyền không hết hạn.
-     Đã gặp (2026-12-09): nút Publish bị khoá với câu "must complete your configuration on the Branding page", dù Branding đã đủ các ô bắt buộc. Nhiều khả năng Google cần thêm trang chủ và chính sách bảo mật công khai.
-     Tạm thời để Testing: quyền hết hạn sau 7 ngày, app báo "Cần cấp lại quyền", bấm vào tài khoản ở tab Tổng quan → **Cấp lại quyền Gmail**.
+   - **Nên làm: Publish app** (mục **Audience** → **Publish app** → xác nhận) để thành **In production**. Ở Testing, Google cho quyền hết hạn **7 ngày** sau lúc cấp: tới hạn, tài khoản đó ngừng báo thư tới khi bạn cấp lại. In production thì không còn hạn này; đổi lại, lúc cấp quyền hiện màn "Google chưa xác minh ứng dụng này" → **Nâng cao** → **Đi tới … (không an toàn)** → tiếp tục như thường, và tối đa 100 người dùng (dùng cá nhân thì thừa). Không cần gửi Google xét duyệt.
+     Publish xong, quyền đã cấp lúc còn Testing có thể vẫn hết hạn theo lịch cũ: nếu app báo "Cần cấp lại quyền" thì cấp lại một lần, các lần cấp sau không còn hạn 7 ngày.
+     Nút Publish bị khoá với câu "must complete your configuration on the Branding page" dù Branding không báo thiếu ô nào: đã gặp 2026-12-09, nhiều người cùng gặp trên diễn đàn Google (10/2026), Google chưa có cách sửa chính thức. Có thể thử (chưa xác nhận có tác dụng): điền thêm **Branding** → App domain (trang chủ, chính sách bảo mật) rồi thử lại sau vài ngày.
+     Chưa Publish được thì vẫn dùng Testing: app báo "Cần cấp lại quyền" (chấm vàng, thông báo hệ thống), bấm vào tài khoản ở tab Tổng quan → **Cấp lại quyền Gmail**.
 5. Mục **Clients → Create client** (đã có client cho Gmail Assistant cũ thì vẫn tạo thêm client này; SHA-1 giống
    client cũ vì khoá ký không đổi):
    - Application type: **Android**
@@ -163,7 +164,7 @@ Chỉ lưu một lỗi mới nhất, trong bộ nhớ riêng của app, không t
 1. Dùng máy bình thường **một ngày ở Ưu tiên tối ưu pin** (chế độ A), rồi **một ngày ở Ưu tiên thông báo chính xác** (chế độ B). Trong ngày có lúc để máy nằm yên trên bàn ≥ 2 giờ.
 2. Chen vào: đổi Wi-Fi ↔ 4G/5G, bật chế độ máy bay 10 phút, khởi động lại máy một lần.
 3. Ghi pin % đầu và cuối mỗi ngày, chụp màn dùng pin và dữ liệu của app trong cài đặt.
-4. Cuối cùng vào tab **Thiết lập** → **Nhật ký đo → Xuất CSV** rồi phân tích trên máy tính (cột `trigger` để loại lần bấm tay).
+4. Cuối cùng vào tab **Thiết lập** → **Nhật ký đo → Xuất CSV** rồi phân tích trên máy tính (cột `trigger` để loại lần bấm tay; `screen_on`, `network` là lần kiểm sớm khi bật màn hình, khi có mạng lại).
 
 App không có màn số đo, chỉ ghi file nhật ký và tự xoá bản ghi quá 7 ngày, nên không nặng máy.
 Nhật ký không ghi địa chỉ email, người gửi, tiêu đề hay token; tài khoản ghi theo số thứ tự (a1, a2).
@@ -215,7 +216,7 @@ thứ cần tìm → chọn **Google Lens**, **Gemini** hoặc **Chia sẻ…** 
 ## Giờ thông báo (Gmail Assistant)
 
 - Một hay nhiều khung giờ, dùng chung cho mọi ngày (tab Thiết lập). Mặc định 06:30–22:00.
-- Trong khung: mục tiêu kiểm mỗi 1 hoặc 2 phút (chọn trong app; mặc định 1 phút). Cách chạy nền mặc định **Ưu tiên thông báo chính xác**.
+- Trong khung: mục tiêu kiểm mỗi 1 hoặc 2 phút (chọn trong app; mặc định 1 phút). Cách chạy nền mặc định **Ưu tiên thông báo chính xác**; ở cách chạy này, bật màn hình (lần kiểm cuối đã ≥ 30 giây) hoặc có mạng lại sau lần kiểm lỗi mạng thì app kiểm ngay, chu kỳ tính lại từ lần đó.
 - Mọi tài khoản được kiểm cùng lúc (Chat đọc tối đa 5 phòng cùng lúc): tài khoản mạng chậm không làm trễ tài khoản khác.
 - Lỡ vuốt app khỏi đa nhiệm: dịch vụ nền tự chạy lại sau khoảng 5 giây; bị hệ thống giết vì lý do khác thì chậm nhất 90 giây. Máy coi vuốt là Buộc dừng thì chỉ chạy lại khi mở app, nên khoá thẻ app trong đa nhiệm.
 - Ngoài khung: không kiểm, không báo. Đầu khung kế tiếp app kiểm ngay và báo gộp thư chưa đọc, chỉ kêu một lần.

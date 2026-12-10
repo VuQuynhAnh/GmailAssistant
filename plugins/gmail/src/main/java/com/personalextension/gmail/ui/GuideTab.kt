@@ -91,6 +91,12 @@ fun GuideTab(a: MainActivity, go: (Tab) -> Unit) {
                     "app chỉ chạy lại khi bạn mở nó, nên khoá thẻ là chắc nhất.",
                 style = MaterialTheme.typography.bodySmall,
             )
+            // ColorOS tự đoán giờ ngủ rồi cắt mạng, đóng băng app nền: thư buổi sớm bị trễ tới khi mở khoá máy
+            Text(
+                "Cài đặt → Pin → Cài đặt khác: tắt \"Tối ưu hoá chế độ chờ khi ngủ\" (tên có thể khác chút tuỳ bản ColorOS), " +
+                    "để máy không cắt mạng của app lúc nó đoán bạn đang ngủ.",
+                style = MaterialTheme.typography.bodySmall,
+            )
             OutlinedButton(onClick = { a.openAppSettings() }) { Text("Mở cài đặt app") }
         }
 

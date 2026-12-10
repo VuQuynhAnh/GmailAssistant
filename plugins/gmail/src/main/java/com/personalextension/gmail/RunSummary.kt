@@ -35,6 +35,10 @@ data class RunSummary(val ts: Long, val trigger: String, val accounts: List<Acco
     val hasProblem: Boolean
         get() = accounts.any { ResultText.isProblem(it.code) || (it.chatCode.isNotEmpty() && ResultText.isProblem(it.chatCode)) }
 
+    /** Có tài khoản hỏng vì mạng ở Gmail hay Chat: có mạng lại thì kiểm ngay (NTF-UC01/BR-14). */
+    val hasNetworkError: Boolean
+        get() = accounts.any { SyncRules.isNetworkError(it.code) || SyncRules.isNetworkError(it.chatCode) }
+
     fun outcomeOf(email: String): AccountOutcome? = accounts.firstOrNull { it.email == email }
 
     /** Dòng đầu `ts<TAB>trigger`, mỗi tài khoản một dòng `email<TAB>code<TAB>new<TAB>notified<TAB>chatCode<TAB>chatNotified`. */
@@ -253,6 +257,8 @@ object ResultText {
     fun triggerLabel(trigger: String): String = when (trigger) {
         "manual" -> "bấm Kiểm ngay"
         "widget" -> "từ tiện ích"
+        "screen_on" -> "khi bật màn hình"
+        "network" -> "khi có mạng lại"
         else -> "tự động"
     }
 
