@@ -377,7 +377,8 @@ class MainActivity : ComponentActivity() {
         Notifier.WATCH_TESTS.indices.forEach { i ->
             handler.postDelayed({ Notifier.watchTest(app, i) }, WATCH_TEST_FIRST_MS + i * WATCH_TEST_GAP_MS)
         }
-        say("Khoá màn hình ngay. ${Notifier.WATCH_TESTS.size} thông báo thử tới trong khoảng 30 giây; ghi lại số nào hiện trên đồng hồ")
+        val seconds = (WATCH_TEST_FIRST_MS + Notifier.WATCH_TESTS.size * WATCH_TEST_GAP_MS) / 1000
+        say("Khoá màn hình ngay. ${Notifier.WATCH_TESTS.size} thông báo thử tới trong khoảng $seconds giây; ghi lại số nào không hiện trên đồng hồ")
     }
 
     private fun openSettings(action: String) {
