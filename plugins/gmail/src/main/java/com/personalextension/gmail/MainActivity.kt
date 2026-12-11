@@ -364,8 +364,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Thử cho đồng hồ (NTF-UC02/BR-7): chờ người dùng kịp khoá màn hình (app đồng hồ thường không chuyển thông báo khi
-     * điện thoại đang dùng) rồi phát lần lượt các kiểu thử, cách nhau vài giây để đồng hồ hiện từng cái.
+     * Thử cho đồng hồ (NTF-UC02/BR-7): chờ người dùng kịp về màn hình chính và khoá máy (app đồng hồ thường không chuyển
+     * khi điện thoại đang dùng) rồi phát lần lượt các kiểu thử. Hẹn giờ nằm trong tiến trình app: vuốt app khỏi đa nhiệm là mất.
      */
     internal fun sendWatchTest() {
         if (!Notifier.canPost(this)) {
@@ -378,7 +378,7 @@ class MainActivity : ComponentActivity() {
             handler.postDelayed({ Notifier.watchTest(app, i) }, WATCH_TEST_FIRST_MS + i * WATCH_TEST_GAP_MS)
         }
         val seconds = (WATCH_TEST_FIRST_MS + Notifier.WATCH_TESTS.size * WATCH_TEST_GAP_MS) / 1000
-        say("Khoá màn hình ngay. ${Notifier.WATCH_TESTS.size} thông báo thử tới trong khoảng $seconds giây; ghi lại số nào không hiện trên đồng hồ")
+        say("Về màn hình chính rồi khoá máy, đừng vuốt app khỏi đa nhiệm. ${Notifier.WATCH_TESTS.size} thông báo thử tới trong khoảng $seconds giây; ghi lại số nào không hiện trên đồng hồ")
     }
 
     private fun openSettings(action: String) {

@@ -119,7 +119,7 @@ Mở **Personal Extension** → thẻ **Gmail Assistant**. Lần đầu tiện �
    Lỗi thì app hiện mã và cách xử lý (bảng dưới).
 3. Cấp quyền: thông báo, báo thức chính xác, bỏ tối ưu pin (mỗi dòng có nút Cấp).
 4. **Mở cài đặt app** → trong ColorOS cho phép chạy nền và tự khởi động; khoá thẻ Personal Extension ở màn đa nhiệm.
-5. Bật thông báo nổi / màn khoá của kênh **Thư mới** (ColorOS hay tắt sẵn) → **Gửi thử**. Dùng đồng hồ: bật **Personal Extension** trong app đồng hồ (Huawei Health, Mi Fitness…), kênh phải có âm thanh → **Thử cho đồng hồ** rồi khoá máy ngay.
+5. Bật thông báo nổi / màn khoá của kênh **Thư mới** (ColorOS hay tắt sẵn) → **Gửi thử**. Dùng đồng hồ: bật **Personal Extension** trong app đồng hồ (Huawei Health, Mi Fitness…), kênh phải có âm thanh → **Thử cho đồng hồ**, về màn hình chính rồi khoá máy (đừng vuốt app khỏi đa nhiệm, vì như vậy app bị tắt và thông báo thử không phát).
 6. **Bật theo dõi**. Chỉnh giờ thông báo ở tab **Thiết lập** nếu cần. Tuỳ chọn: thêm tiện ích.
 
 | Mã lỗi khi thêm tài khoản | Nghĩa | Xử lý |

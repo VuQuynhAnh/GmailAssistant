@@ -114,7 +114,7 @@ fun GuideTab(a: MainActivity, go: (Tab) -> Unit) {
             Text(
                 "Đồng hồ: trong app đồng hồ, bật Personal Extension trong danh sách nhận thông báo rồi tắt hẳn app đồng hồ " +
                     "và mở lại. Kênh \"Thư mới\", \"Tin Chat mới\" phải có âm thanh hoặc rung. Nhiều đồng hồ (vd Huawei) " +
-                    "chỉ nhận khi điện thoại khoá màn hình: bấm Thử cho đồng hồ rồi khoá máy ngay.",
+                    "chỉ nhận khi điện thoại khoá màn hình: bấm Thử cho đồng hồ, về màn hình chính rồi khoá máy (đừng vuốt app khỏi đa nhiệm).",
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedButton(onClick = { a.sendWatchTest() }) { Text("Thử cho đồng hồ") }
