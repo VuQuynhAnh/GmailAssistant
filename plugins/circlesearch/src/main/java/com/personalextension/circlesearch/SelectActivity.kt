@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
@@ -34,6 +35,9 @@ class SelectActivity : Activity() {
     private var circle: CircleView? = null
     private var hint: TextView? = null
 
+    /** Đang ghi ảnh để gửi: bỏ qua mọi lần bấm gửi và nét khoanh mới cho tới khi xong */
+    private var sending = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val bitmap = CaptureStore.screen
@@ -48,7 +52,7 @@ class SelectActivity : Activity() {
         circle = view
         root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
-        val tip = pill("Khoanh quanh thứ cần tìm")
+        val tip = pill(HINT_IDLE)
         hint = tip
         root.addView(tip, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -113,34 +117,26 @@ class SelectActivity : Activity() {
     }
 
     /** App không nhận ảnh chia sẻ: chép ảnh rồi mở app để dán (CTS-UC01/BR-3) */
-    private fun copyAndOpen(pkg: String, label: String) {
-        val bitmap = screen ?: return
-        try {
-            val uri = ShareTargets.write(this, bitmap, circle?.selection)
-            if (ShareTargets.copyAndOpen(this, uri, pkg)) {
-                Toast.makeText(this, "Đã chép ảnh: giữ ô nhập trong $label rồi chọn Dán", Toast.LENGTH_LONG).show()
-                finish()
-            } else {
-                Toast.makeText(this, "Không mở được $label. Dùng Chia sẻ… thay.", Toast.LENGTH_LONG).show()
-            }
-        } catch (e: Exception) {
-            Toast.makeText(this, "Không gửi được ảnh (${e.javaClass.simpleName})", Toast.LENGTH_LONG).show()
+    private fun copyAndOpen(pkg: String, label: String) = prepare { uri ->
+        if (ShareTargets.copyAndOpen(this, uri, pkg)) {
+            Toast.makeText(this, "Đã chép ảnh: giữ ô nhập trong $label rồi chọn Dán", Toast.LENGTH_LONG).show()
+            finish()
+        } else {
+            Toast.makeText(this, "Không mở được $label. Dùng Chia sẻ… thay.", Toast.LENGTH_LONG).show()
         }
     }
 
     private fun onCircled(box: CropBox?, drew: Boolean) {
         hint?.text = when {
-            box != null -> "Chọn nơi tìm bên dưới"
+            box != null -> HINT_CIRCLED
             drew -> "Khoanh rộng hơn"
-            else -> "Khoanh quanh thứ cần tìm"
+            else -> HINT_IDLE
         }
     }
 
     /** Chưa khoanh thì gửi cả màn hình (CTS-UC01/BR-3) */
-    private fun send(route: Route.Share?) {
-        val bitmap = screen ?: return
+    private fun send(route: Route.Share?) = prepare { uri ->
         try {
-            val uri = ShareTargets.write(this, bitmap, circle?.selection)
             startActivity(ShareTargets.intent(uri, route))
             finish()
         } catch (e: ActivityNotFoundException) {
@@ -148,6 +144,42 @@ class SelectActivity : Activity() {
         } catch (e: Exception) {
             Toast.makeText(this, "Không gửi được ảnh (${e.javaClass.simpleName})", Toast.LENGTH_LONG).show()
         }
+    }
+
+    /**
+     * Ghi ảnh vùng khoanh (chưa khoanh: cả màn hình) trên luồng nền rồi mới gửi (CTS-UC01/BR-3, BR-5). Nén PNG cả
+     * màn hình có thể mất vài giây: làm trên luồng giao diện thì màn đứng, người dùng bấm thêm, Android đóng app vì
+     * không phản hồi. Đang ghi thì lần bấm sau bị bỏ qua: lần ghi thứ hai xoá mất ảnh vừa gửi cho app tìm.
+     */
+    private fun prepare(onReady: (Uri) -> Unit) {
+        val bitmap = screen ?: return
+        if (sending) return
+        sending = true
+        val view = circle
+        view?.locked = true
+        val box = view?.selection
+        hint?.text = "Đang chuẩn bị ảnh…"
+        val app = applicationContext
+        Thread {
+            var uri: Uri? = null
+            var error: String? = null
+            try {
+                uri = ShareTargets.write(app, bitmap, box)
+            } catch (e: OutOfMemoryError) {
+                error = "Không đủ bộ nhớ để gửi ảnh. Thử khoanh vùng nhỏ hơn."
+            } catch (e: Exception) {
+                error = "Không gửi được ảnh (${e.javaClass.simpleName})"
+            }
+            runOnUiThread {
+                // Màn khoanh đã đóng trong lúc ghi (Quay lại): không mở gì nữa
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                sending = false
+                view?.locked = false
+                hint?.text = if (box != null) HINT_CIRCLED else HINT_IDLE
+                val ready = uri
+                if (ready != null) onReady(ready) else Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+            }
+        }.start()
     }
 
     private fun button(label: String, onClick: () -> Unit) = TextView(this).apply {
@@ -180,6 +212,12 @@ class SelectActivity : Activity() {
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private companion object {
+        /** Bấm thẳng một nút khi chưa khoanh là tìm cả màn hình: nói rõ để không tưởng bắt buộc phải khoanh */
+        const val HINT_IDLE = "Khoanh quanh thứ cần tìm, hoặc bấm nút dưới để tìm cả màn hình"
+        const val HINT_CIRCLED = "Chọn nơi tìm bên dưới"
+    }
 }
 
 /**
@@ -195,6 +233,9 @@ private class CircleView(
 
     var selection: CropBox? = null
         private set
+
+    /** Đang ghi ảnh để gửi: không nhận nét khoanh mới (vùng gửi đi đã chốt) */
+    var locked = false
 
     private var fit = Fit(1f, 0f, 0f)
     private val path = Path()
@@ -251,6 +292,7 @@ private class CircleView(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (locked) return true
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 path.reset()
