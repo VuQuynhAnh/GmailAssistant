@@ -97,7 +97,10 @@ fun GuideTab(a: MainActivity, go: (Tab) -> Unit) {
                     "để máy không cắt mạng của app lúc nó đoán bạn đang ngủ.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            OutlinedButton(onClick = { a.openAppSettings() }) { Text("Mở cài đặt app") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { a.openAppSettings() }) { Text("Mở cài đặt app") }
+                OutlinedButton(onClick = { a.openAutoStartSettings() }) { Text("Tự khởi động") }
+            }
         }
 
         Step(5, "Bật thông báo nổi rồi gửi thử", null) {
@@ -106,6 +109,15 @@ fun GuideTab(a: MainActivity, go: (Tab) -> Unit) {
                 Button(onClick = { a.sendTestNotification() }) { Text("Gửi thử") }
                 OutlinedButton(onClick = { a.openNotificationSettings() }) { Text("Cài đặt thông báo") }
             }
+            // App đồng hồ (Huawei Health, Mi Fitness, Wear OS…) giữ danh sách app theo mã gói và thường bỏ qua thông báo
+            // im lặng, nên cài đặt cũ của Gmail Assistant bản riêng không còn tác dụng
+            Text(
+                "Đồng hồ: trong app đồng hồ, bật Personal Extension trong danh sách nhận thông báo rồi tắt hẳn app đồng hồ " +
+                    "và mở lại. Kênh \"Thư mới\", \"Tin Chat mới\" phải có âm thanh hoặc rung. Nhiều đồng hồ (vd Huawei) " +
+                    "chỉ nhận khi điện thoại khoá màn hình: bấm Thử cho đồng hồ rồi khoá máy ngay.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedButton(onClick = { a.sendWatchTest() }) { Text("Thử cho đồng hồ") }
         }
 
         Step(6, "Bật theo dõi", enabled) {

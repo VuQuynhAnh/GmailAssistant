@@ -83,6 +83,13 @@ object Notifier {
         return nm.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
+    /** Kênh [channel] bật nhưng im lặng: thông báo vẫn hiện trên điện thoại nhưng đồng hồ có thể không nhận (NTF-UC02/BR-2). */
+    fun channelQuiet(context: Context, channel: String): Boolean {
+        val importance = context.getSystemService(NotificationManager::class.java)
+            .getNotificationChannel(channel)?.importance ?: return false
+        return NotifyRules.quiet(importance)
+    }
+
     /**
      * Trang cài đặt của một kênh ("Thư mới" mặc định): ColorOS thường tắt sẵn thông báo nổi và thông báo màn khoá
      * cho app mới cài.
@@ -174,30 +181,33 @@ object Notifier {
      * - tiêu đề là tên người gửi, dòng chính là tiêu đề thư, mở rộng ra thì thấy thêm đoạn trích;
      * - thiếu người gửi hay tiêu đề vẫn báo, vì ưu tiên phát được thông báo;
      * - bấm vào mở app Gmail; Gmail Assistant không tự hiển thị nội dung;
-     * - thư của cùng tài khoản gom thành nhóm. Nhiều thư một lúc (vd thư dồn trong giờ nghỉ) thì các thư lẻ
-     *   im lặng, chỉ thông báo tóm tắt "n thư mới" kêu một lần.
+     * - thư của cùng tài khoản gom thành nhóm. Nhiều thư một lúc (vd thư dồn trong giờ nghỉ) thì chỉ kêu một lần,
+     *   bằng thông báo của thư mới nhất (phát sau cùng); các thư khác và thông báo tóm tắt "n thư mới" im lặng.
      * Trả về số thư đã báo (0 khi chưa có quyền thông báo).
      */
     fun mails(context: Context, email: String, metas: List<GmailApi.Meta>): Int {
         if (metas.isEmpty() || !canPost(context)) return 0
-        val batch = metas.size > 1
-        metas.forEach { post(context, email, it.id, it.from, it.subject, it.snippet, it.internalDate, silent = batch) }
-        postSummary(context, email, chat = false, alert = batch)
+        val loud = NotifyRules.loudIndex(metas.map { it.internalDate })
+        metas.withIndex().sortedBy { it.index == loud }.forEach { (i, m) ->
+            post(context, email, m.id, m.from, m.subject, m.snippet, m.internalDate, silent = i != loud)
+        }
+        postSummary(context, email, chat = false)
         return metas.size
     }
 
     /**
      * Tin Google Chat mới của một tài khoản (NTF-UC01/BR-5): tiêu đề là tên phòng (tin nhắn riêng thì "Tin nhắn riêng"),
-     * nội dung là vài dòng đầu của tin. Nhiều tin một lần kiểm thì tin lẻ im lặng, tóm tắt kêu một lần.
+     * nội dung là vài dòng đầu của tin. Nhiều tin một lần kiểm thì chỉ tin mới nhất kêu, như thư.
      * Trả về số tin đã báo (0 khi chưa có quyền thông báo).
      */
     fun chats(context: Context, email: String, items: List<Pair<ChatApi.Space, ChatApi.Message>>): Int {
         if (items.isEmpty() || !canPost(context)) return 0
         val nm = context.getSystemService(NotificationManager::class.java)
-        val batch = items.size > 1
         val group = "chat:$email"
         val apps = chatApps(context)
-        items.forEach { (space, m) ->
+        val loud = NotifyRules.loudIndex(items.map { (_, m) -> m.msg.createTimeMs })
+        items.withIndex().sortedBy { it.index == loud }.forEach { (i, item) ->
+            val (space, m) = item
             val title = when {
                 space.type == ChatFilter.DM -> "Tin nhắn riêng"
                 space.title.isNotBlank() -> space.title
@@ -218,21 +228,25 @@ object Notifier {
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setPublicVersion(publicVersion(context, "Có tin Chat mới", email))
                 .setGroup(group)
-                .setGroupAlertBehavior(if (batch) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_ALL)
+                .setGroupAlertBehavior(if (i == loud) Notification.GROUP_ALERT_ALL else Notification.GROUP_ALERT_SUMMARY)
                 .setContentIntent(openPackage(context, m.msg.name.hashCode(), false, *apps))
                 .setAutoCancel(true)
                 .build()
             nm.notify(TAG_CHAT, "$email|${m.msg.name}".hashCode(), n)
         }
-        postSummary(context, email, chat = true, alert = batch)
+        postSummary(context, email, chat = true)
         return items.size
     }
 
-    /** Thông báo thử với dữ liệu giả, để xem cách hiển thị và quyền thông báo mà không cần thư thật (NTF-UC02/BR-7). */
+    /**
+     * Thông báo thử với dữ liệu giả, để xem cách hiển thị và quyền thông báo mà không cần thư thật (NTF-UC02/BR-7).
+     * Mỗi lần là một thông báo mới, không ghi đè lần trước: thông báo ghi đè chỉ là cập nhật, đồng hồ có thể không
+     * nhận lại.
+     */
     fun test(context: Context): Boolean = post(
         context,
         email = "thông báo thử",
-        messageId = "test",
+        messageId = "test-${System.currentTimeMillis()}",
         from = "Người gửi thử <thu@example.com>",
         subject = "Đây là thông báo thử của Gmail Assistant",
         snippet = "Thấy thông báo này nổi lên đầu màn hình và trên màn khoá là cài đặt thông báo đã ổn.",
@@ -291,10 +305,50 @@ object Notifier {
     }
 
     /**
-     * Từ hai thư (hoặc hai tin Chat) trở lên của một tài khoản: một thông báo tóm tắt "n thư mới" / "n tin Chat mới"
-     * liệt kê từng dòng. [alert]: tóm tắt kêu (báo gộp); không thì im vì thông báo lẻ vừa kêu rồi.
+     * Các kiểu thông báo thử cho đồng hồ (NTF-UC02/BR-7): mỗi kiểu bỏ bớt một thành phần so với thông báo thư thật,
+     * để người dùng xem kiểu nào app đồng hồ chịu chuyển. Tiêu đề ghi số kiểu để đối chiếu trên đồng hồ.
      */
-    private fun postSummary(context: Context, email: String, chat: Boolean, alert: Boolean) {
+    val WATCH_TESTS = listOf("đầy đủ như thư thật", "không gom nhóm", "không ẩn trên màn khoá", "tối giản")
+
+    /** Phát kiểu thử thứ [index] trong [WATCH_TESTS]. */
+    fun watchTest(context: Context, index: Int) {
+        if (!canPost(context) || index !in WATCH_TESTS.indices) return
+        val title = "Thử đồng hồ ${index + 1}/${WATCH_TESTS.size} · ${WATCH_TESTS[index]}"
+        val text = "Thấy dòng này trên đồng hồ thì kiểu ${index + 1} chuyển được."
+        val n = Notification.Builder(context, CH_MAIL)
+            .setSmallIcon(R.drawable.gmail_ic_notify)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .setContentIntent(openApp(context))
+        if (index <= 2) {
+            n.setColor(ACCENT)
+                .setLargeIcon(avatar(context, "Thử"))
+                .setSubText("thông báo thử")
+                .setStyle(Notification.BigTextStyle().setBigContentTitle(title).bigText(text))
+                .setCategory(Notification.CATEGORY_EMAIL)
+        }
+        if (index <= 1) {
+            n.setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicVersion(context, "Có thư mới", "thông báo thử"))
+        } else {
+            // Mặc định của Android đã là ẩn nội dung: phải đặt rõ là hiện
+            n.setVisibility(Notification.VISIBILITY_PUBLIC)
+        }
+        if (index == 0) {
+            n.setGroup("mail:thông báo thử").setGroupAlertBehavior(Notification.GROUP_ALERT_ALL)
+                .addAction(Notification.Action.Builder(Icon.createWithResource(context, R.drawable.gmail_ic_notify), "Xem thư", openApp(context)).build())
+        }
+        context.getSystemService(NotificationManager::class.java)
+            .notify("watch-test", (System.currentTimeMillis() % Int.MAX_VALUE).toInt(), n.build())
+    }
+
+    /**
+     * Từ hai thư (hoặc hai tin Chat) trở lên của một tài khoản: một thông báo tóm tắt "n thư mới" / "n tin Chat mới"
+     * liệt kê từng dòng. Tóm tắt luôn im lặng: tiếng kêu nằm ở thông báo của thư/tin mới nhất, vì app đồng hồ thường bỏ
+     * qua thông báo tóm tắt (NTF-UC01/BR-1).
+     */
+    private fun postSummary(context: Context, email: String, chat: Boolean) {
         val nm = context.getSystemService(NotificationManager::class.java)
         val group = (if (chat) "chat:" else "mail:") + email
         val tag = if (chat) TAG_CHAT else TAG_MAIL
@@ -323,7 +377,7 @@ object Notifier {
             .setPublicVersion(publicVersion(context, text, email))
             .setGroup(group)
             .setGroupSummary(true)
-            .setGroupAlertBehavior(if (alert) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_CHILDREN)
+            .setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
             .setContentIntent(openPackage(context, group.hashCode(), !chat, *apps))
             .setAutoCancel(true)
             .build()

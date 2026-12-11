@@ -119,7 +119,7 @@ Mở **Personal Extension** → thẻ **Gmail Assistant**. Lần đầu tiện �
    Lỗi thì app hiện mã và cách xử lý (bảng dưới).
 3. Cấp quyền: thông báo, báo thức chính xác, bỏ tối ưu pin (mỗi dòng có nút Cấp).
 4. **Mở cài đặt app** → trong ColorOS cho phép chạy nền và tự khởi động; khoá thẻ Personal Extension ở màn đa nhiệm.
-5. Bật thông báo nổi / màn khoá của kênh **Thư mới** (ColorOS hay tắt sẵn) → **Gửi thử**.
+5. Bật thông báo nổi / màn khoá của kênh **Thư mới** (ColorOS hay tắt sẵn) → **Gửi thử**. Dùng đồng hồ: bật **Personal Extension** trong app đồng hồ (Huawei Health, Mi Fitness…), kênh phải có âm thanh → **Thử cho đồng hồ** rồi khoá máy ngay.
 6. **Bật theo dõi**. Chỉnh giờ thông báo ở tab **Thiết lập** nếu cần. Tuỳ chọn: thêm tiện ích.
 
 | Mã lỗi khi thêm tài khoản | Nghĩa | Xử lý |
@@ -137,7 +137,7 @@ Mở **Personal Extension** → thẻ **Gmail Assistant**. Lần đầu tiện �
 | Tab | Nội dung |
 |---|---|
 | Tổng quan | Chấm trạng thái chung, bật/tắt theo dõi, đang trong hay ngoài giờ thông báo, việc cần xử lý (bấm Xử lý ở cảnh báo của tài khoản là mở thẳng popup tài khoản đó). **Tài khoản**: mỗi tài khoản một **chấm trạng thái** (xanh lá bình thường, vàng cần cấp quyền, đỏ chưa kết nối), bấm vào mở popup trạng thái Gmail/Chat, Cấp lại quyền, Xoá; nút **Thêm tài khoản Gmail**. **Lần kiểm gần nhất**, lần kế tiếp, Kiểm ngay |
-| Thiết lập | **Giờ thông báo**, chu kỳ và cách chạy nền (**Ưu tiên tối ưu pin** / **Ưu tiên thông báo chính xác**, icon dấu hỏi giải thích), quyền và thông báo thử, Xuất CSV nhật ký |
+| Thiết lập | **Giờ thông báo**, chu kỳ và cách chạy nền (**Ưu tiên tối ưu pin** / **Ưu tiên thông báo chính xác**, icon dấu hỏi giải thích), quyền, thông báo thử và **Thử cho đồng hồ**, Xuất CSV nhật ký |
 | Hướng dẫn | Các bước thiết lập quan trọng kèm nút mở thẳng trang cần làm, tự đánh dấu bước đã xong |
 
 Giao diện theo Material You: Android 12+ lấy màu theo hình nền, cả trong app và tiện ích.

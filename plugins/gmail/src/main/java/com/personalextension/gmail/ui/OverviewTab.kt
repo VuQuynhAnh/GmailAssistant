@@ -78,19 +78,32 @@ fun OverviewTab(a: MainActivity, go: (Tab) -> Unit) {
     if (!canPost) {
         warnings.add(Warning("Chưa cho phép thông báo") { a.requestNotifications() })
     } else {
+        val hasChat = accounts.any { ChatFilter.isWorkspace(it) }
         if (!mailOn) warnings.add(Warning("Thông báo Thư mới đang tắt") { a.openNotificationSettings(Notifier.CH_MAIL) })
-        if (accounts.any { ChatFilter.isWorkspace(it) } && !Notifier.channelOn(a, Notifier.CH_CHAT)) {
+        if (hasChat && !Notifier.channelOn(a, Notifier.CH_CHAT)) {
             warnings.add(Warning("Thông báo Tin Chat mới đang tắt") { a.openNotificationSettings(Notifier.CH_CHAT) })
+        }
+        // Kênh im lặng vẫn báo trên điện thoại nên chỉ cảnh báo, không tính vào chấm tổng: đồng hồ có thể không nhận
+        if (Notifier.channelQuiet(a, Notifier.CH_MAIL)) {
+            warnings.add(Warning("Thư mới đang im lặng, đồng hồ có thể không nhận") { a.openNotificationSettings(Notifier.CH_MAIL) })
+        }
+        if (hasChat && Notifier.channelQuiet(a, Notifier.CH_CHAT)) {
+            warnings.add(Warning("Tin Chat mới đang im lặng, đồng hồ có thể không nhận") { a.openNotificationSettings(Notifier.CH_CHAT) })
         }
     }
     if (!AlarmScheduler.canExact(a)) warnings.add(Warning("Chưa cho phép báo thức chính xác") { a.requestExactAlarm() })
     // Không bỏ tối ưu pin thì app vẫn chạy nhưng dễ bị hệ thống dồn lần kiểm: chỉ cảnh báo, không tính vào chấm tổng
     if (!a.ignoringBattery()) warnings.add(Warning("Chưa bỏ tối ưu pin") { a.requestIgnoreBattery() })
+    // Pin "Hạn chế" chặn hẳn chạy nền nên tính vào chấm tổng; tiết kiệm dữ liệu chỉ cắt mạng lúc app không ở trước
+    // (dịch vụ nền vẫn có mạng) nên chỉ cảnh báo
+    val restricted = a.backgroundRestricted()
+    if (restricted) warnings.add(Warning("Hệ thống đang hạn chế chạy nền của app") { a.openAppSettings() })
+    if (a.backgroundDataBlocked()) warnings.add(Warning("Tiết kiệm dữ liệu đang chặn dữ liệu nền") { a.openBackgroundDataSettings() })
     // Trong giờ thông báo mà lâu không có lần kiểm nào: đặt lại lịch kiểm (NTF-UC01/BR-13)
     val stale = if (enabled) SyncRules.staleMinutes(schedule, LocalDateTime.now(), ZoneId.systemDefault(), prefs.lastRunAt) else null
     stale?.let { warnings.add(Warning("Đã $it phút chưa kiểm được thư") { a.restartChecks() }) }
     // Chấm tổng cùng bảng màu với tài khoản; tắt theo dõi thì xám
-    val systemProblem = schedule.isEmpty || !mailOn || !AlarmScheduler.canExact(a) || stale != null
+    val systemProblem = schedule.isEmpty || !mailOn || !AlarmScheduler.canExact(a) || restricted || stale != null
     val dot = if (!enabled) {
         MaterialTheme.colorScheme.outline
     } else {

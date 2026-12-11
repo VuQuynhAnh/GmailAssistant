@@ -85,6 +85,7 @@ fun SettingsTab(a: MainActivity) {
                 Button(onClick = { a.sendTestNotification() }) { Text("Gửi thử") }
                 OutlinedButton(onClick = { a.openNotificationSettings() }) { Text("Cài đặt thông báo") }
             }
+            OutlinedButton(onClick = { a.sendWatchTest() }, modifier = Modifier.fillMaxWidth()) { Text("Thử cho đồng hồ") }
         }
 
         SectionCard("Nhật ký đo") {

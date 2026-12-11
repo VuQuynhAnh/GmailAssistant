@@ -2,13 +2,17 @@ package com.personalextension.gmail
 
 import android.Manifest
 import android.accounts.AccountManager
+import android.app.ActivityManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.SharedPreferences
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -312,6 +316,36 @@ class MainActivity : ComponentActivity() {
 
     internal fun openAppSettings() = openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
 
+    /**
+     * Người dùng (hoặc hệ thống) đặt pin của app là "Hạn chế": Android chặn dịch vụ nền và hoãn báo thức nên app gần
+     * như không tự kiểm được (NTF-UC02/BR-2).
+     */
+    internal fun backgroundRestricted(): Boolean =
+        Build.VERSION.SDK_INT >= 28 && getSystemService(ActivityManager::class.java).isBackgroundRestricted
+
+    /** Trình tiết kiệm dữ liệu đang chặn dữ liệu nền của app: lần kiểm lúc app không ở trước có thể mất mạng (NTF-UC02/BR-2). */
+    internal fun backgroundDataBlocked(): Boolean =
+        getSystemService(ConnectivityManager::class.java).restrictBackgroundStatus ==
+            ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+
+    internal fun openBackgroundDataSettings() = openSettings(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS)
+
+    /**
+     * Trang Tự khởi động của ColorOS (NTF-UC02/BR-8): Android không có đường chuẩn tới trang này nên thử lần lượt các
+     * màn của trình quản lý bảo mật OPPO qua các đời ColorOS; máy không có hoặc không cho mở thì về trang thông tin app.
+     */
+    internal fun openAutoStartSettings() {
+        for (screen in AUTO_START_SCREENS) {
+            try {
+                startActivity(Intent().setComponent(ComponentName.unflattenFromString(screen)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            } catch (e: Exception) {
+                // Màn không có trên bản ColorOS này hoặc không mở cho app khác: thử màn kế tiếp
+            }
+        }
+        openAppSettings()
+    }
+
     internal fun openNotificationSettings(channel: String = Notifier.CH_MAIL) {
         try {
             startActivity(Notifier.channelSettingsIntent(this, channel))
@@ -327,6 +361,23 @@ class MainActivity : ComponentActivity() {
         }
         Notifier.test(this)
         say("Đã gửi thông báo thử: kéo thanh thông báo xuống để xem")
+    }
+
+    /**
+     * Thử cho đồng hồ (NTF-UC02/BR-7): chờ người dùng kịp khoá màn hình (app đồng hồ thường không chuyển thông báo khi
+     * điện thoại đang dùng) rồi phát lần lượt các kiểu thử, cách nhau vài giây để đồng hồ hiện từng cái.
+     */
+    internal fun sendWatchTest() {
+        if (!Notifier.canPost(this)) {
+            requestNotifications()
+            return
+        }
+        val app = applicationContext
+        val handler = Handler(Looper.getMainLooper())
+        Notifier.WATCH_TESTS.indices.forEach { i ->
+            handler.postDelayed({ Notifier.watchTest(app, i) }, WATCH_TEST_FIRST_MS + i * WATCH_TEST_GAP_MS)
+        }
+        say("Khoá màn hình ngay. ${Notifier.WATCH_TESTS.size} thông báo thử tới trong khoảng 30 giây; ghi lại số nào hiện trên đồng hồ")
     }
 
     private fun openSettings(action: String) {
@@ -362,5 +413,15 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val KEY_PENDING_EMAIL = "pending_email"
         const val KEY_PENDING_CHAT = "pending_chat"
+        const val WATCH_TEST_FIRST_MS = 8_000L
+        const val WATCH_TEST_GAP_MS = 6_000L
+
+        /** Màn Tự khởi động của trình quản lý bảo mật OPPO, mới trước cũ sau. */
+        val AUTO_START_SCREENS = listOf(
+            "com.oplus.safecenter/.permission.startup.StartupAppListActivity",
+            "com.coloros.safecenter/.startupapp.StartupAppListActivity",
+            "com.coloros.safecenter/.permission.startup.StartupAppListActivity",
+            "com.oppo.safe/.permission.startup.StartupAppListActivity",
+        )
     }
 }
