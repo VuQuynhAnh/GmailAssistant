@@ -28,7 +28,8 @@ sealed class UpdateUi {
     data object Checking : UpdateUi()
     /** `tag` rỗng: GitHub chưa có bản phát hành nào, với người dùng cũng là "chưa có bản mới". */
     data class UpToDate(val tag: String) : UpdateUi()
-    data class Available(val release: Updater.Release) : UpdateUi()
+    /** [changes]: mục "Có gì mới" gộp từ bản đang cài tới [release] (APP-UC01/BR-3). */
+    data class Available(val release: Updater.Release, val changes: UpdateVersion.Changes) : UpdateUi()
     data class Downloading(val percent: Int) : UpdateUi()
     data object Installing : UpdateUi()
     data class Error(val message: String) : UpdateUi()
@@ -130,8 +131,12 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             update.value = try {
                 val release = withContext(Dispatchers.IO) { Updater.latest() }
-                if (UpdateVersion.isNewer(release.tag, Updater.installedVersionCode(this@MainActivity))) {
-                    UpdateUi.Available(release)
+                val installed = Updater.installedVersionCode(this@MainActivity)
+                if (UpdateVersion.isNewer(release.tag, installed)) {
+                    // Không đọc được danh sách bản phát hành thì vẫn còn tóm tắt của bản mới nhất
+                    val notes = withContext(Dispatchers.IO) { Updater.recentNotes() }
+                        .ifEmpty { listOf(UpdateVersion.Notes(release.tag, release.notes)) }
+                    UpdateUi.Available(release, UpdateVersion.changesSince(notes, installed))
                 } else {
                     UpdateUi.UpToDate(release.tag)
                 }

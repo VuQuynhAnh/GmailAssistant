@@ -10,8 +10,11 @@ import android.os.Build
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
@@ -95,6 +98,30 @@ object Updater {
                 sha256 = sha256,
             )
         }
+    }
+
+    /**
+     * Ghi chú các bản phát hành gần đây (tối đa 30) để tóm tắt "Có gì mới" từ bản đang cài (APP-UC01/BR-3). Chỉ gọi khi
+     * đã thấy bản mới. Gọi trên luồng IO. Không đọc được (mạng, giới hạn GitHub) thì rỗng: thiếu tóm tắt không được
+     * chặn cập nhật.
+     */
+    fun recentNotes(): List<UpdateVersion.Notes> = try {
+        http.newCall(request("https://api.github.com/repos/$RELEASE_REPO/releases?per_page=30", "application/vnd.github+json"))
+            .execute().use { res ->
+                if (!res.isSuccessful) {
+                    emptyList()
+                } else {
+                    val list = JSONArray(res.body?.string() ?: "[]")
+                    (0 until list.length()).map { i ->
+                        val r = list.getJSONObject(i)
+                        UpdateVersion.Notes(r.optString("tag_name"), r.optString("body"))
+                    }
+                }
+            }
+    } catch (e: IOException) {
+        emptyList()
+    } catch (e: JSONException) {
+        emptyList()
     }
 
     /**

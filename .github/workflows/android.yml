@@ -78,16 +78,46 @@ jobs:
           gradle --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/personalextension.apk"
 
-      # Ghi chú gồm cách cài, SHA-1 và danh sách thay đổi GitHub tự sinh từ các commit kể từ bản trước
+      # Ghi chú: khối "Có gì mới" (giữa PEX:CHANGES) app đọc để tóm tắt cho người dùng (APP-UC01/BR-3), lấy từ tiêu đề
+      # commit feat/fix/perf kể từ bản trước; phía dưới là cách cài và SHA-1, chỉ cho trang GitHub
       - name: Phát hành
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: pex-v${{ github.run_number }}
+          REPO: ${{ github.repository }}
         run: |
-          tag="pex-v${{ github.run_number }}"
-          gh release create "$tag" "$RUNNER_TEMP/personalextension.apk" \
+          export PREV_TAG="$(git tag --list 'pex-v*' --sort=-v:refname | head -n 1)"
+          export NOTES_FILE="$RUNNER_TEMP/notes.md"
+          python3 - <<'PY'
+          import os, re, subprocess
+          e = os.environ
+          prev = e.get("PREV_TAG", "")
+          rng = [f"{prev}..HEAD"] if prev else ["-20"]
+          subjects = subprocess.run(["git", "log", "--no-merges", "--format=%s", *rng],
+                                    capture_output=True, text=True, encoding="utf-8", check=True).stdout.splitlines()
+          # Phạm vi commit -> tên tiện ích người dùng thấy trong app
+          names = {"gmail": "Gmail", "circlesearch": "Khoanh tìm", "lunarcalendar": "Lịch âm", "calendar": "Lịch âm"}
+          pattern = re.compile(r"^(feat|fix|perf)(?:\(([^)]*)\))?!?:\s*(.+)$")
+          lines = []
+          for s in subjects:
+              m = pattern.match(s.strip())
+              if not m or "[skip ci]" in s:
+                  continue
+              text = m.group(3).strip()
+              line = f"- {names.get((m.group(2) or '').strip(), 'Ứng dụng')}: {text[:1].upper()}{text[1:]}"
+              if line not in lines:
+                  lines.append(line)
+          notes = ["<!-- PEX:CHANGES -->", "## Có gì mới", *lines, "<!-- /PEX:CHANGES -->", "",
+                   "Tải personalextension.apk về điện thoại rồi mở để cài đè lên bản cũ (giữ nguyên dữ liệu).",
+                   f"SHA-1 khoá ký (OAuth client Android, package com.personalextension.app): {e['SIGNING_SHA1']}"]
+          if prev:
+              notes.append(f"Commit: https://github.com/{e['REPO']}/compare/{prev}...{e['TAG']}")
+          open(e["NOTES_FILE"], "w", encoding="utf-8").write("\n".join(notes) + "\n")
+          PY
+          cat "$NOTES_FILE"
+          gh release create "$TAG" "$RUNNER_TEMP/personalextension.apk" \
             --title "Personal Extension 0.2.${{ github.run_number }}" \
-            --notes "Tải personalextension.apk về điện thoại rồi mở để cài đè lên bản cũ (giữ nguyên dữ liệu). SHA-1 khoá ký (OAuth client Android, package com.personalextension.app): $SIGNING_SHA1" \
-            --generate-notes \
+            --notes-file "$NOTES_FILE" \
             --target "${{ github.sha }}" --latest
 
       # Cập nhật mục giữa hai dấu BUILD:START / BUILD:END trong README; commit có [skip ci] để không build vòng lặp

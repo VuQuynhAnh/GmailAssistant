@@ -33,7 +33,7 @@ Mỗi lần push code lên nhánh `main`, GitHub Actions (`.github/workflows/and
 
 1. Unit test. Sai thì dừng, không phát hành.
 2. Build APK, ký bằng khoá cố định lấy từ Secret (repo công khai nên khoá không nằm trong repo; CI không bao giờ tự tạo khoá mới).
-3. Tạo bản phát hành `pex-v<số build>` trên GitHub, đính `personalextension.apk`, ghi chú kèm SHA-1 và danh sách thay đổi.
+3. Tạo bản phát hành `pex-v<số build>` trên GitHub, đính `personalextension.apk`, ghi chú gồm mục **Có gì mới** (lấy từ tiêu đề commit `feat`/`fix`/`perf` kể từ bản trước, app hiện mục này khi có bản mới), cách cài và SHA-1. Vì vậy tiêu đề các commit đó viết thành câu người dùng hiểu được.
 4. Cập nhật mục **Bản mới nhất** ở trên (commit tự động có `[skip ci]` nên không build lặp).
 
 Chỉ sửa file `.md` thì không build lại. Muốn build tay: tab **Actions** → workflow **Android** → **Run workflow**.

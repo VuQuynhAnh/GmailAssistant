@@ -34,13 +34,49 @@ class UpdateVersionTest {
         assertTrue(UpdateVersion.errorMessage(500).contains("500"))
     }
 
+    private fun notes(n: Int, vararg lines: String) = UpdateVersion.Notes(
+        "pex-v$n",
+        "<!-- PEX:CHANGES -->\r\n## Có gì mới\r\n" + lines.joinToString("") { "- $it\r\n" } +
+            "<!-- /PEX:CHANGES -->\r\n\r\nTải personalextension.apk… SHA-1 khoá ký: FF:A4",
+    )
+
     @Test
-    fun `ghi chú phát hành dài thì cắt gọn`() {
-        assertEquals("ngắn", UpdateVersion.shortNotes("  ngắn  "))
-        val long = "x".repeat(1000)
-        val cut = UpdateVersion.shortNotes(long, 100)
-        assertEquals(101, cut.length)
-        assertTrue(cut.endsWith("…"))
+    fun `tóm tắt gộp mọi bản chưa cài, bản mới trước`() {
+        // APP-UC01 SC5
+        val releases = listOf(
+            notes(12, "Gmail: Bản đang cài"),
+            notes(14, "Khoanh tìm: Gửi cả màn hình không còn văng"),
+            notes(13, "Lịch âm: Ô ngày rõ hơn", "Gmail: Thử cho đồng hồ"),
+        )
+        val c = UpdateVersion.changesSince(releases, installedCode = 12)
+        assertEquals(
+            listOf("Khoanh tìm: Gửi cả màn hình không còn văng", "Lịch âm: Ô ngày rõ hơn", "Gmail: Thử cho đồng hồ"),
+            c.lines,
+        )
+        assertEquals(0, c.more)
+    }
+
+    @Test
+    fun `không hiện thông số kỹ thuật, bản cũ không có khối tóm tắt thì bỏ qua`() {
+        // APP-UC01 SC6
+        val old = UpdateVersion.Notes("pex-v13", "Tải personalextension.apk về điện thoại… SHA-1 khoá ký: FF:A4:2C")
+        val c = UpdateVersion.changesSince(listOf(old, notes(14, "Gmail: Mới")), installedCode = 12)
+        assertEquals(listOf("Gmail: Mới"), c.lines)
+        assertTrue(UpdateVersion.changesSince(listOf(old), installedCode = 12).lines.isEmpty())
+    }
+
+    @Test
+    fun `tóm tắt bỏ dòng trùng và cắt theo số dòng tối đa`() {
+        val releases = listOf(notes(14, "A", "B", "C"), notes(13, "B", "D", "E"))
+        val c = UpdateVersion.changesSince(releases, installedCode = 12, max = 3)
+        assertEquals(listOf("A", "B", "C"), c.lines)
+        assertEquals(2, c.more)
+    }
+
+    @Test
+    fun `tag không đọc được số thì không đưa vào tóm tắt`() {
+        val bad = UpdateVersion.Notes("ban-moi", notes(99, "Lạ").body)
+        assertTrue(UpdateVersion.changesSince(listOf(bad), installedCode = 12).lines.isEmpty())
     }
 
     private val good = UpdateVersion.Downloaded(

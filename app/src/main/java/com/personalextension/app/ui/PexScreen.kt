@@ -48,7 +48,6 @@ import com.personalextension.app.MainActivity
 import com.personalextension.app.PluginRegistry
 import com.personalextension.app.R
 import com.personalextension.app.UpdateUi
-import com.personalextension.app.update.UpdateVersion
 import com.personalextension.app.update.Updater
 import com.personalextension.core.Plugin
 import com.personalextension.core.ui.InfoRow
@@ -219,7 +218,19 @@ private fun UpdateBlock(a: MainActivity, update: UpdateUi) {
         is UpdateUi.Available -> {
             val r = update.release
             Text("Có bản mới: ${r.title.ifBlank { r.tag }}", style = MaterialTheme.typography.titleSmall)
-            if (r.notes.isNotBlank()) Text(UpdateVersion.shortNotes(r.notes, 300), style = MaterialTheme.typography.bodySmall)
+            // Chỉ tóm tắt thay đổi cho người dùng; cách cài, SHA-1 chỉ nằm trên trang GitHub (APP-UC01/BR-3)
+            val changes = update.changes
+            if (changes.lines.isNotEmpty()) {
+                Text("Có gì mới", style = MaterialTheme.typography.labelLarge)
+                changes.lines.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                if (changes.more > 0) {
+                    Text(
+                        "…và ${changes.more} thay đổi khác",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             Button(onClick = { a.installUpdate(r) }, modifier = Modifier.fillMaxWidth()) { Text("Cập nhật ngay") }
         }
         is UpdateUi.Downloading -> {

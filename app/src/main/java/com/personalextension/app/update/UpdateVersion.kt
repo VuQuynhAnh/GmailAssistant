@@ -61,8 +61,40 @@ object UpdateVersion {
         digest?.trim()?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")
             ?.takeIf { SHA256_HEX.matches(it) }?.lowercase()
 
-    fun shortNotes(body: String, max: Int = 600): String {
-        val t = body.trim()
-        return if (t.length <= max) t else t.take(max) + "…"
+    /** Ghi chú một bản phát hành: [tag] dạng `pex-v<n>`, [body] nguyên văn GitHub trả về. */
+    data class Notes(val tag: String, val body: String)
+
+    /** Mục "Có gì mới": [lines] hiện ra, [more] số dòng bị cắt bớt. */
+    data class Changes(val lines: List<String>, val more: Int)
+
+    /** CI ghi tóm tắt cho người dùng giữa hai dấu này; phần sau (cách cài, SHA-1) chỉ dành cho trang GitHub. */
+    private const val CHANGES_START = "<!-- PEX:CHANGES -->"
+    private const val CHANGES_END = "<!-- /PEX:CHANGES -->"
+
+    /**
+     * "Có gì mới" khi cập nhật (APP-UC01/BR-3): gộp tóm tắt của mọi bản mới hơn bản đang cài (có thể bỏ qua nhiều
+     * bản mới cập nhật một lần), bản mới trước, bỏ dòng trùng, tối đa [max] dòng. Chỉ đọc khối tóm tắt, không bao giờ
+     * hiện thông số kỹ thuật; bản không có khối (0.2.46 trở về trước) hay tag không đọc được số thì bỏ qua.
+     */
+    fun changesSince(releases: List<Notes>, installedCode: Long, max: Int = 8): Changes {
+        val lines = releases
+            .mapNotNull { r -> codeFromTag(r.tag)?.takeIf { it > installedCode }?.let { it to r.body } }
+            .sortedByDescending { it.first }
+            .flatMap { changeLines(it.second) }
+            .distinct()
+        return Changes(lines.take(max), (lines.size - max).coerceAtLeast(0))
+    }
+
+    /** Các dòng "- …" trong khối tóm tắt; không có khối thì rỗng. */
+    private fun changeLines(body: String): List<String> {
+        val start = body.indexOf(CHANGES_START)
+        if (start < 0) return emptyList()
+        val end = body.indexOf(CHANGES_END, start)
+        if (end < 0) return emptyList()
+        return body.substring(start + CHANGES_START.length, end).lines()
+            .map { it.trim() }
+            .filter { it.startsWith("- ") }
+            .map { it.removePrefix("- ").trim() }
+            .filter { it.isNotEmpty() }
     }
 }
