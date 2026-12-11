@@ -305,12 +305,12 @@ object Notifier {
     }
 
     /**
-     * Các kiểu thông báo thử cho đồng hồ (NTF-UC02/BR-7). Band 10 chỉ nhận thông báo tối giản, nên kiểu 1 là tối giản
-     * (đối chứng), mỗi kiểu sau thêm đúng một thành phần của thông báo thư thật: kiểu nào không tới đồng hồ thì thành
-     * phần đó bị app đồng hồ lọc. Tiêu đề ghi số kiểu để đối chiếu trên đồng hồ.
+     * Các kiểu thông báo thử cho đồng hồ (NTF-UC02/BR-7). Từng thành phần đứng riêng đều tới được Band 10, nên các kiểu
+     * cộng dồn: kiểu 1 tối giản, mỗi kiểu sau giữ mọi thành phần của kiểu trước và thêm một, kiểu cuối giống thư thật.
+     * Kiểu đầu tiên không tới đồng hồ chỉ ra thành phần làm app đồng hồ bỏ thông báo. Tiêu đề ghi số kiểu để đối chiếu.
      */
     val WATCH_TESTS = listOf(
-        "tối giản", "+ màu", "+ ảnh lớn", "+ dòng phụ", "+ chữ mở rộng", "+ loại email", "+ nhóm", "+ ẩn màn khoá",
+        "tối giản", "+ màu", "+ ảnh lớn", "+ dòng phụ", "+ chữ mở rộng", "+ loại email, giờ", "+ ẩn màn khoá", "+ nhóm, nút",
     )
 
     /** Phát kiểu thử thứ [index] trong [WATCH_TESTS]. */
@@ -326,16 +326,16 @@ object Notifier {
             .setContentIntent(openApp(context))
             // Mặc định của Android đã là ẩn nội dung: kiểu tối giản phải đặt rõ là hiện
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-        when (index) {
-            1 -> n.setColor(ACCENT)
-            2 -> n.setLargeIcon(avatar(context, "Thử"))
-            3 -> n.setSubText("thông báo thử")
-            4 -> n.setStyle(Notification.BigTextStyle().setBigContentTitle(title).bigText(text))
-            5 -> n.setCategory(Notification.CATEGORY_EMAIL)
-            6 -> n.setGroup("mail:thông báo thử").setGroupAlertBehavior(Notification.GROUP_ALERT_ALL)
-            7 -> n.setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setPublicVersion(publicVersion(context, "Có thư mới", "thông báo thử"))
-        }
+        if (index >= 1) n.setColor(ACCENT)
+        if (index >= 2) n.setLargeIcon(avatar(context, "Thử"))
+        if (index >= 3) n.setSubText("thông báo thử")
+        if (index >= 4) n.setStyle(Notification.BigTextStyle().setBigContentTitle(title).bigText(text))
+        if (index >= 5) n.setCategory(Notification.CATEGORY_EMAIL).setWhen(System.currentTimeMillis()).setShowWhen(true)
+        if (index >= 6) n.setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion(context, "Có thư mới", "thông báo thử"))
+        if (index >= 7) n.setGroup("mail:thông báo thử").setGroupAlertBehavior(Notification.GROUP_ALERT_ALL)
+            .addAction(Notification.Action.Builder(Icon.createWithResource(context, R.drawable.gmail_ic_notify), "Xem thư", openApp(context)).build())
+        // Kiểu cuối đã đủ mọi thành phần của thư thật (trừ nội dung thật)
         context.getSystemService(NotificationManager::class.java)
             .notify("watch-test", (System.currentTimeMillis() % Int.MAX_VALUE).toInt(), n.build())
     }
